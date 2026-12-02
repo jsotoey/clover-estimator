@@ -203,7 +203,7 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
         {/* 1. The bot computer */}
         <Row n={1} title="Bot computer" tone={!bot ? "plain" : bot.online ? "good" : "bad"}
           status={!bot ? "Checking…" : bot.online ? `Running${bot.seenAt ? ` · checked in ${ago(bot.seenAt)}` : ""}` : bot.known ? `Off since ${fmt(bot.seenAt!)}` : "No check-in yet"}>
-          <p className="text-[13px] leading-snug text-muted">The Mac that does the work in Clover for you. It has to be on, plugged in, with its Terminal window open.</p>
+          <p className="text-[13px] leading-snug text-muted">The Mac that does the work in Clover for you (the Mac mini). It has to be on, plugged in and logged in; the bot starts by itself.</p>
           {bot && !bot.online && (
             <div className="flex flex-col gap-2 rounded-2xl bg-[#F3F1EC] p-3.5">
               <p className="text-[13px] font-semibold">To start it: open Terminal on the Mac, paste this, press Return.</p>
