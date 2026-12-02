@@ -108,7 +108,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         <p className="text-muted">{v.phone} · {v.email}</p>
         {v.error && <p className="rounded-xl bg-bad-soft p-2.5 text-bad">{v.error}</p>}
         {moving === v.id ? (
-          <Reschedule visit={v} onDone={(m) => { setMoving(null); if (m) setMsg(m); load(); }} />
+          <Reschedule visit={v} store={businessName} onDone={(m) => { setMoving(null); if (m) setMsg(m); load(); }} />
         ) : (
           <div className="grid grid-cols-2 gap-2">
             {(v.status === "failed" || v.status === "test_run") && <button className={`${btnSecondary} col-span-2`} onClick={() => act(v.id, "retry")}>Try again</button>}
@@ -264,7 +264,19 @@ export default function VisitsList({ businessName }: { businessName: string }) {
 }
 
 /** Pick a new time: open times by the shop's rules, or any other day and time that doesn't overlap a visit. */
-function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) => void }) {
+const NY = "America/New_York";
+const whenText = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: NY, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** A full-screen sheet over the page, for "are you sure" and "all set". */
+function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={onClose}>
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-[24px] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>{children}</div>
+    </div>
+  );
+}
+
+function Reschedule({ visit, store, onDone }: { visit: Visit; store: string; onDone: (msg?: string) => void }) {
   const [days, setDays] = useState<DaySlots[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [other, setOther] = useState(false);
@@ -272,6 +284,10 @@ function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) =>
   const [time, setTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Step 2: confirm the new time. Step 3: all set, and tell the customer.
+  const [pick, setPick] = useState<{ body: Record<string, string>; when: string } | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [done, setDone] = useState<{ when: string; onClover: boolean } | null>(null);
 
   useEffect(() => {
     fetch(`/api/bookings/${visit.id}`, { cache: "no-store" }).then((r) => r.json()).then((j) => {
@@ -281,18 +297,23 @@ function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) =>
     }).catch(() => setDays([]));
   }, [visit.id]);
 
-  async function save(body: Record<string, string>) {
+  async function save() {
+    if (!pick) return;
     setBusy(true); setErr("");
-    const r = await fetch(`/api/bookings/${visit.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reschedule", ...body }) });
+    const r = await fetch(`/api/bookings/${visit.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reschedule", ...pick.body }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
-    if (!r.ok) { setErr(j.error ?? "That didn't work."); return; }
-    onDone(j.onClover ? "Moved. Now move it on the Clover calendar too, so the customer gets the new time." : "Moved to the new time.");
+    if (!r.ok) { setErr(j.error ?? "That didn't work."); setPick(null); return; }
+    setDone({ when: pick.when, onClover: !!j.onClover });
+    setPick(null);
   }
 
   const slots = days?.find((d) => d.date === day)?.slots ?? [];
+  const name = `${visit.first_name} ${visit.last_name}`.replace(/\s+TEST$/i, "");
+  const note = done ? `Hi ${visit.first_name.replace(/^TEST\s+/i, "")}, this is ${store}. Your free measure and estimate is now ${done.when}. Reply here if that time doesn't work. Thank you!` : "";
+  const digits = visit.phone.replace(/\D/g, "");
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-line/30 p-3">
+    <div className="flex flex-col gap-3 rounded-2xl bg-[#F3F1EC] p-3">
       <p className="font-semibold">Move to…</p>
       {!days && <p className="text-muted">Loading open times…</p>}
       {days && !other && (
@@ -307,7 +328,8 @@ function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) =>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {slots.map((s) => (
-              <button key={s.start} disabled={busy} onClick={() => save({ start: s.start })} className="rounded-xl border border-line bg-white py-2 font-semibold">{s.label}</button>
+              <button key={s.start} disabled={busy} onClick={() => { setChecked(false); setPick({ body: { start: s.start }, when: whenText(s.start) }); }}
+                className="rounded-xl border border-line bg-white py-2 font-semibold">{s.label}</button>
             ))}
           </div>
           {!days.length && <p className="text-muted">No open times in the next two weeks.</p>}
@@ -317,7 +339,8 @@ function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) =>
         <div className="grid grid-cols-2 gap-2">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border border-line bg-white p-2" />
           <input type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} className="rounded-xl border border-line bg-white p-2" />
-          <button disabled={busy} onClick={() => save({ date, time })} className={`${btnPrimary} col-span-2`}>Move to this time</button>
+          <button disabled={busy} onClick={() => { setChecked(false); setPick({ body: { date, time }, when: whenText(new Date(`${date}T${time}:00-05:00`).toISOString()) }); }}
+            className={`${btnPrimary} col-span-2`}>Move to this time</button>
         </div>
       )}
       {err && <p className="text-bad">{err}</p>}
@@ -325,6 +348,46 @@ function Reschedule({ visit, onDone }: { visit: Visit; onDone: (msg?: string) =>
         <button onClick={() => setOther(!other)} className="font-semibold text-brand">{other ? "Show open times" : "Pick another day or time"}</button>
         <button onClick={() => onDone()} className="text-muted">Close</button>
       </div>
+
+      {pick && (
+        <Sheet onClose={() => setPick(null)}>
+          <p className="font-display text-[22px] font-bold leading-tight">Move {name}?</p>
+          <div className="flex flex-col gap-2 rounded-2xl bg-[#F3F1EC] p-4 text-[15px]">
+            <p className="text-muted line-through">{whenText(visit.starts_at)}</p>
+            <p className="font-semibold">→ {pick.when}</p>
+          </div>
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#1F6B45]" />
+            <span>I&apos;ve checked this new time with the customer.</span>
+          </label>
+          <button disabled={!checked || busy} onClick={save} className={btnPrimary}>{busy ? "Moving…" : "Move visit"}</button>
+          <button onClick={() => setPick(null)} className={btnSecondary}>Back</button>
+        </Sheet>
+      )}
+
+      {done && (
+        <Sheet onClose={() => onDone("Moved.")}>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+            </span>
+            <div>
+              <p className="font-display text-[22px] font-bold leading-tight">All set</p>
+              <p className="text-[15px] text-muted">{name} is now {done.when}.</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 rounded-2xl bg-warn-soft p-4 text-[14px] text-warn">
+            <p className="font-semibold">The customer hasn&apos;t been told yet.</p>
+            <p>Send them the new time now. It opens your phone&apos;s Messages or Mail with the note written for you.</p>
+            {done.onClover && <p>Also move it on the Clover calendar so Clover&apos;s reminder has the right time.</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <a href={`sms:${digits}?&body=${encodeURIComponent(note)}`} className={btnPrimary}>Text them</a>
+            <a href={`mailto:${visit.email}?subject=${encodeURIComponent(`Your visit is now ${done.when}`)}&body=${encodeURIComponent(note)}`} className={btnSecondary}>Email them</a>
+          </div>
+          <button onClick={() => onDone("Moved.")} className="text-[15px] font-semibold text-muted">Done</button>
+        </Sheet>
+      )}
     </div>
   );
 }
