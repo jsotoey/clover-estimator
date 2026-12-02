@@ -1,5 +1,6 @@
 "use client";
 import { cloverHealth } from "@/lib/cloverHealth";
+import ResumeBar, { rememberCurrent } from "./ResumeBar";
 import { useEffect, useRef, useState } from "react";
 import type { Estimate, PricingResult } from "@ce/core";
 import { CLOVER_LIMITS } from "@ce/core";
@@ -115,10 +116,12 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     setEstimateId(id);
     setPhotos(d.photos ?? []); setPendingPhotos(0);
     setAsk(null); setError(""); setInput(""); setChanging(false); setShowEstimate(false);
-    setMsgs([]);
+    const draft = ["drafting", "ready_for_review"].includes(d.status);
+    // A draft reopens with its chat, so you pick up right where you left off.
+    setMsgs(draft ? [{ role: "assistant", text: GREETING }, ...((d.chat ?? []) as { role: "user" | "assistant"; text: string }[])] : []);
     setReview(d.estimate && d.computed ? { estimate: d.estimate, computed: d.computed } : null);
-    setStatus(["drafting", "ready_for_review"].includes(d.status) ? null : d);
-    if (["drafting", "ready_for_review"].includes(d.status) && !(d.estimate && d.computed)) setMsgs([{ role: "assistant", text: GREETING }]);
+    setStatus(draft ? null : d);
+    rememberCurrent(id, businessName);
   }
 
   async function ensureEstimate(): Promise<string> {
@@ -127,6 +130,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     if (r.status === 401) { location.reload(); throw new Error("signed out"); }
     const { id } = await r.json();
     setEstimateId(id);
+    rememberCurrent(id, businessName);
     return id;
   }
 
@@ -221,6 +225,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     return (
       <Shell>
         <TopBar title="Estimates" business={<StoreSwitcher name={businessName} admin={admin} />} />
+        <ResumeBar store={businessName} />
         <div className="flex-1 overflow-y-auto"><EstimateList items={recent} onOpen={openEstimate} /></div>
         <BottomNav active="list" onNew={startOver} onList={showList} />
       </Shell>
@@ -240,6 +245,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
       <TopBar title={title} business={<StoreSwitcher name={businessName} admin={admin} />}
         onBack={hasStatus || review ? () => (hasStatus ? showList() : startOver()) : undefined}
         right={!hasStatus && !review ? <ConnectionPill state={clover} /> : undefined} />
+      {!estimateId && <ResumeBar store={businessName} />}
 
       <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-[18px]">
         {hasStatus ? (

@@ -16,6 +16,9 @@ export const isPaid = (s: string) => s === "paid" || s === "paid_in_person";
 /** Install statuses that mean it's on the calendar (penciled in, confirmed, or done). */
 export const installSet = (s: string | null) => !!s && ["tentative", "to_confirm", "confirmed", "done"].includes(s);
 
+/** The three words the app uses everywhere: your move, their move, finished. */
+export const GROUP_LABEL: Record<Group, string> = { needs: "To do", waiting: "Waiting", paid: "Done", other: "Other" };
+
 export function stage(x: StageInput): {
   steps: string[]; done: number; tone: Tone; tag: string; next: string; group: Group;
 } {
@@ -28,8 +31,8 @@ export function stage(x: StageInput): {
     case "failed": return r(0, "bad", "Needs you", "Didn't go into Clover. Open to retry.", "needs");
     case "needs_login": case "needs_code": return r(0, "bad", "Needs you", "Clover sign-in needed", "needs");
     case "approved": case "sending": return r(0, "warn", "Working", "Going into Clover now", "waiting");
-    case "ready_for_review": return r(0, "plain", "Draft", "Ready to approve and send", "other");
-    case "drafting": return r(0, "plain", "Draft", "Not finished", "other");
+    case "ready_for_review": return r(0, "warn", "Draft", "Ready to review and send", "needs");
+    case "drafting": return r(0, "plain", "Draft", "Not finished: tap to keep going", "needs");
   }
   if (x.status !== "sent") return r(0, "plain", x.status, "", "other");
   if ((x.error ?? "").startsWith("dry run")) return r(1, "plain", "Test", "Test run, nothing went to the customer", "other");

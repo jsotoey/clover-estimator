@@ -23,6 +23,10 @@ describe("estimate stage", () => {
     expect(stage({ ...base, status: "failed" }).group).toBe("needs");
     expect(stage({ ...base, acceptedAt: "x", install: "failed", invoices: [{ kind: "deposit", status: "paid" }] }).tone).toBe("bad");
   });
+  it("unfinished drafts are on your To do list", () => {
+    expect(stage({ ...base, status: "drafting" }).group).toBe("needs");
+    expect(stage({ ...base, status: "ready_for_review" }).next).toMatch(/review and send/);
+  });
   it("initials skip the TEST prefix", () => {
     expect(initials("TEST Jon Soto")).toBe("JS");
     expect(initials(null)).toBe("?");

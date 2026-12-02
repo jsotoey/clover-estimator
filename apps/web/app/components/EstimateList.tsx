@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Avatar, Progress, money, card } from "./ui";
-import { initials, installSet, stage, type Group, type Tone } from "@/lib/stage";
+import { GROUP_LABEL, initials, installSet, stage, type Group, type Tone } from "@/lib/stage";
 
 export type RecentItem = {
   id: string; status: string; error: string | null; number: string | null; accepted_at: string | null; updated_at: string;
@@ -32,9 +32,9 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
     (!q.trim() || `${r.customer ?? ""} ${r.number ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())));
   const tabs: { key: "all" | Group; label: string; n?: number }[] = [
     { key: "all", label: "All" },
-    { key: "needs", label: "Needs you", n: count("needs") },
-    { key: "waiting", label: "In progress", n: count("waiting") },
-    { key: "paid", label: "Paid" },
+    { key: "needs", label: GROUP_LABEL.needs, n: count("needs") },
+    { key: "waiting", label: GROUP_LABEL.waiting, n: count("waiting") },
+    { key: "paid", label: GROUP_LABEL.paid },
   ];
   return (
     <div className="flex flex-col gap-3.5 px-4 pb-6 pt-1">
@@ -73,7 +73,7 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
             </span>
             {d.done > 0 || r.status === "sent" ? <span className="w-full"><Progress steps={d.steps} done={d.done} tone={d.tone === "bad" ? "bad" : "good"} /></span> : null}
             <span className="flex w-full items-center gap-2 text-[13px]">
-              <span className={`font-semibold ${tagCls[d.tone]}`}>{d.tag}</span>
+              <span className={`font-semibold ${tagCls[d.tone === "bad" ? "bad" : d.group === "needs" ? "warn" : d.group === "paid" ? "good" : "plain"]}`}>{d.group === "other" ? d.tag : GROUP_LABEL[d.group]}</span>
               <span className="text-muted">·</span>
               <span className="min-w-0 flex-1 truncate text-muted">{d.sub}</span>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted"><path d="M9 6l6 6-6 6" /></svg>

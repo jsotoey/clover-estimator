@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { TopBar, BottomNav, ConnectionPill, SectionLabel, Avatar, card, heroCard, money } from "./ui";
 import StoreSwitcher from "./StoreSwitcher";
+import ResumeBar from "./ResumeBar";
 import { describe, type RecentItem } from "./EstimateList";
 import { initials } from "@/lib/stage";
 import { cloverHealth } from "@/lib/cloverHealth";
@@ -76,9 +77,6 @@ export default function TodayView({ businessName, admin }: { businessName: strin
 
   const rows = useMemo(() => (estimates ?? []).map((r) => ({ r, d: describe(r) })), [estimates]);
   const needs = rows.filter((x) => x.d.group === "needs");
-  const waitingAccept = rows.filter((x) => x.d.group === "waiting" && !x.r.accepted_at).length;
-  const owed = rows.filter((x) => x.r.accepted_at && x.d.group !== "paid").reduce((s, x) => s + (x.r.total_cents ?? 0), 0);
-  const todayCount = items.filter((x) => x.day === today).length;
   // Failed visits sit under Needs you; Next up is only work that's really on the calendar.
   const onCal = items.filter((x) => !x.problem);
   const next = onCal[0];
@@ -93,6 +91,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
       <TopBar title={hello} business={<StoreSwitcher name={businessName} admin={admin} />} right={<ConnectionPill state={clover} />} />
+      <ResumeBar store={businessName} />
       <div className="flex flex-1 flex-col gap-5 px-4 pb-6 pt-1">
         <p className="-mt-2 text-[15px] text-muted">{dateLine}</p>
 
@@ -103,19 +102,6 @@ export default function TodayView({ businessName, admin }: { businessName: strin
             <span className="shrink-0 text-[13px] font-bold underline">Fix</span>
           </a>
         )}
-
-        <div className="grid grid-cols-3 gap-2.5">
-          {[
-            { n: String(todayCount), l: todayCount === 1 ? "Job today" : "Jobs today", href: "/visits" },
-            { n: String(waitingAccept), l: "Awaiting a yes", href: "/estimates" },
-            { n: owed ? money(owed).replace(/\.\d\d$/, "") : "$0", l: "Accepted, unpaid", href: "/estimates" },
-          ].map((s) => (
-            <a key={s.l} href={s.href} className={`${card} flex flex-col gap-1 px-3 py-3.5`}>
-              <span className="truncate font-display text-[22px] font-bold tabular-nums leading-none">{loading ? "–" : s.n}</span>
-              <span className="text-[12px] font-medium leading-tight text-muted">{s.l}</span>
-            </a>
-          ))}
-        </div>
 
         <section className="flex flex-col gap-2.5">
           <SectionLabel>Next up</SectionLabel>
@@ -150,7 +136,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
 
         <section className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
-            <SectionLabel>Needs you</SectionLabel>
+            <SectionLabel>To do</SectionLabel>
             {needs.length > 0 && <a href="/estimates" className="text-[13px] font-semibold text-brand">See all</a>}
           </div>
           {!loading && needs.length === 0 && failedVisits.length === 0 && (
@@ -158,7 +144,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
               <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-brand">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
               </span>
-              <p className="text-[15px] font-medium">All caught up.</p>
+              <p className="text-[15px] font-medium">All caught up. Nothing needs you right now.</p>
             </div>
           )}
           <div className="flex flex-col gap-2">

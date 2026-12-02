@@ -1,4 +1,5 @@
 "use client";
+import ResumeBar from "./ResumeBar";
 import { useEffect, useMemo, useState } from "react";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, btnPrimary, type Tone } from "./ui";
 
@@ -226,6 +227,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
       <TopBar title="Calendar" business={businessName}
         right={url ? <a href={url} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">Booking page ↗</a> : undefined} />
+      <ResumeBar store={businessName} />
       <main className="flex flex-1 flex-col gap-4 p-4 pb-6">
         {!url && visits && <p className="text-sm text-muted">Online booking is off for this store.</p>}
 

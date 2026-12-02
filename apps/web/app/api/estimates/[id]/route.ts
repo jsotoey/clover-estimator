@@ -2,7 +2,20 @@ import { db, getEstimate } from "@/lib/db";
 import { splitInvoices, type Estimate, type PricingResult } from "@ce/core";
 import { getSession, unauthorized, ownsEstimate } from "@/lib/session";
 
-/** Status for the review card / banner. Conversation is not returned. */
+/** Just the readable lines of a draft's chat (what each side said), so an unfinished estimate reopens where it left off. */
+function chatLines(conv: unknown): { role: "user" | "assistant"; text: string }[] {
+  if (!Array.isArray(conv)) return [];
+  const out: { role: "user" | "assistant"; text: string }[] = [];
+  for (const m of conv as { role?: string; content?: unknown }[]) {
+    if (m?.role !== "user" && m?.role !== "assistant") continue;
+    const text = typeof m.content === "string" ? m.content
+      : Array.isArray(m.content) ? (m.content as { type?: string; text?: string }[]).filter((b) => b?.type === "text" && b.text).map((b) => b.text).join("\n") : "";
+    if (text.trim()) out.push({ role: m.role, text: text.trim() });
+  }
+  return out;
+}
+
+/** Status for the review card / banner. The full conversation is not returned; drafts get their readable chat lines. */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await getSession();
   if (!s) return unauthorized();
@@ -49,5 +62,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     error: e.error,
     screenshots: e.screenshot_urls,
     photos: e.photo_urls,
+    chat: ["drafting", "ready_for_review"].includes(e.status) ? chatLines((e as { conversation?: unknown }).conversation) : [],
   });
 }
