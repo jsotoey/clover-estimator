@@ -33,8 +33,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!s) return unauthorized();
   const { id } = await ctx.params;
   if (!ID.test(id)) return Response.json({ error: "Not found" }, { status: 404 });
-  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string; outcome?: string };
   const { action } = body;
+
+  if (action === "outcome") {
+    const outcome = body.outcome === "done" || body.outcome === "no_show" ? body.outcome : null;
+    const r = await db().query(`UPDATE bookings SET outcome = $3, updated_at = now() WHERE id = $1 AND merchant_id = $2`, [id, s.merchant.id, outcome]).catch(() => null);
+    if (!r) return Response.json({ error: "Give it a minute and try again (the app is updating)." }, { status: 503 });
+    return Response.json({ ok: true });
+  }
 
   if (action === "reschedule") {
     const settings = await storeSettings(s.merchant.id);

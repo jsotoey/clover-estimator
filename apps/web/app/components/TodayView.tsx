@@ -6,9 +6,10 @@ import ResumeBar from "./ResumeBar";
 import { describe, type RecentItem } from "./EstimateList";
 import { initials } from "@/lib/stage";
 import { cloverHealth } from "@/lib/cloverHealth";
+import { visitState } from "@/lib/visitState";
 
 const TZ = "America/New_York";
-interface Visit { id: string; starts_at: string; minutes: number; first_name: string; last_name: string; phone: string; street: string; city: string; zip: string; project_type: string; status: string }
+interface Visit { id: string; starts_at: string; minutes: number; first_name: string; last_name: string; phone: string; street: string; city: string; zip: string; project_type: string; status: string; outcome?: string | null; estimate_status?: string | null; estimate_accepted?: boolean | null }
 interface Install { id: string; estimate_id: string; date: string; status: string; crew: string | null; time: string | null; customer: string | null; address: string | null }
 type Item = { key: string; at: number; day: string; time: string; who: string; what: string; where: string; kind: "visit" | "install"; href: string; phone?: string; visitId?: string; problem: boolean };
 
@@ -82,6 +83,8 @@ export default function TodayView({ businessName, admin }: { businessName: strin
   const next = onCal[0];
   const later = onCal.slice(1, 6);
   const failedVisits = (visits ?? []).filter((x) => x.status === "failed" && Date.parse(x.starts_at) >= now);
+  // Visits whose time has passed with no estimate and no answer yet: ask how they went.
+  const askVisits = (visits ?? []).filter((x) => { const st = visitState(x, now); return st.past && st.label === "How did it go?"; });
 
   const hour = Number(new Date().toLocaleString("en-US", { timeZone: TZ, hour: "numeric", hour12: false }));
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -139,7 +142,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
             <SectionLabel>To do</SectionLabel>
             {needs.length > 0 && <a href="/estimates" className="text-[13px] font-semibold text-brand">See all</a>}
           </div>
-          {!loading && needs.length === 0 && failedVisits.length === 0 && (
+          {!loading && needs.length === 0 && failedVisits.length === 0 && askVisits.length === 0 && (
             <div className={`${card} flex items-center gap-3 p-4`}>
               <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-brand">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
@@ -148,6 +151,15 @@ export default function TodayView({ businessName, admin }: { businessName: strin
             </div>
           )}
           <div className="flex flex-col gap-2">
+            {askVisits.slice(0, 4).map((v) => (
+              <a key={`a${v.id}`} href="/visits" className={`${card} flex items-center gap-3 border-l-4 border-[#D98A2B] p-3.5`}>
+                <Avatar text={initials(`${v.first_name} ${v.last_name}`)} tone="warn" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-semibold">{v.first_name} {v.last_name}</span>
+                  <span className="truncate text-[13px] text-warn">Visit was {new Date(v.starts_at).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" })} · how did it go?</span>
+                </span>
+              </a>
+            ))}
             {failedVisits.slice(0, 3).map((v) => (
               <a key={v.id} href="/visits" className={`${card} flex items-center gap-3 p-3.5`}>
                 <Avatar text={initials(`${v.first_name} ${v.last_name}`)} tone="bad" />

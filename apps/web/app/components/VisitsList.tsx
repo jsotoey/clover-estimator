@@ -1,5 +1,6 @@
 "use client";
 import ResumeBar from "./ResumeBar";
+import { visitState } from "@/lib/visitState";
 import { useEffect, useMemo, useState } from "react";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, btnPrimary, type Tone } from "./ui";
 
@@ -7,6 +8,7 @@ interface Visit {
   id: string; starts_at: string; minutes: number; first_name: string; last_name: string; email: string; phone: string;
   street: string; unit: string | null; city: string; zip: string; project_type: string; details: string;
   status: string; error: string | null; photos: string[];
+  outcome?: string | null; estimate_status?: string | null; estimate_accepted?: boolean | null; estimate_id?: string | null;
 }
 interface Install { id: string; estimate_id: string; date: string; status: string; crew: string | null; time: string | null; customer: string | null; address: string | null }
 interface DaySlots { date: string; slots: { start: string; label: string }[] }
@@ -57,6 +59,13 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     const t = setInterval(load, 20_000);
     return () => clearInterval(t);
   }, []);
+
+  async function setOutcome(id: string, outcome: "done" | "no_show" | null) {
+    const r = await fetch(`/api/bookings/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "outcome", outcome }) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? (outcome === "done" ? "Marked as visited." : outcome === "no_show" ? "Marked as a no-show." : "Cleared.") : j.error ?? "That didn't work.");
+    load();
+  }
 
   async function act(id: string, action: "retry" | "cancel") {
     if (action === "cancel" && !confirm("Cancel this visit? This frees the time on your booking page. If it's on the Clover calendar, remove it there too.")) return;
@@ -110,32 +119,47 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         {moving === v.id ? (
           <Reschedule visit={v} store={businessName} onDone={(m) => { setMoving(null); if (m) setMsg(m); load(); }} />
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            {(v.status === "failed" || v.status === "test_run") && <button className={`${btnSecondary} col-span-2`} onClick={() => act(v.id, "retry")}>Try again</button>}
-            {v.status !== "cancelled" && <a className={`${btnPrimary} col-span-2 text-center`} href={`/new?visit=${v.id}`}>Start estimate</a>}
-            {v.status !== "cancelled" && v.status !== "booking" && <>
-              <button className={btnSecondary} onClick={() => setMoving(v.id)}>Reschedule</button>
-              <button className={btnSecondary} onClick={() => act(v.id, "cancel")}>Cancel visit</button>
-            </>}
-          </div>
+          (() => {
+            const st = visitState(v);
+            return (
+              <div className="grid grid-cols-2 gap-2">
+                {(v.status === "failed" || v.status === "test_run") && !st.past && <button className={`${btnSecondary} col-span-2`} onClick={() => act(v.id, "retry")}>Try again</button>}
+                {v.estimate_id
+                  ? <a className={`${btnPrimary} col-span-2 text-center`} href={`/estimates?id=${v.estimate_id}`}>Open the estimate</a>
+                  : v.status !== "cancelled" && <a className={`${btnPrimary} col-span-2 text-center`} href={`/new?visit=${v.id}`}>Start estimate</a>}
+                {st.past && !v.estimate_id && v.status !== "cancelled" && (v.outcome ? (
+                  <button className={`${btnSecondary} col-span-2`} onClick={() => setOutcome(v.id, null)}>Undo “{st.label}”</button>
+                ) : <>
+                  <button className={btnSecondary} onClick={() => setOutcome(v.id, "done")}>Visited, no estimate</button>
+                  <button className={btnSecondary} onClick={() => setOutcome(v.id, "no_show")}>No-show</button>
+                </>)}
+                {v.status !== "cancelled" && v.status !== "booking" && <>
+                  <button className={btnSecondary} onClick={() => setMoving(v.id)}>Reschedule</button>
+                  {!st.past && <button className={btnSecondary} onClick={() => act(v.id, "cancel")}>Cancel visit</button>}
+                </>}
+              </div>
+            );
+          })()
         )}
       </div>
     );
   };
 
   const row = (v: Visit, timeOnly = false) => {
-    const [tone, tag] = STATUS[v.status] ?? ["plain", v.status];
+    const st = visitState(v);
+    const tone: Tone = st.tone === "info" ? "plain" : st.tone;
+    const tag = st.label;
     const isOpen = open === v.id;
     return (
       <li key={v.id} className={`${card} relative overflow-hidden p-4 pl-5 ${v.status === "cancelled" ? "opacity-60" : ""}`}>
-        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : "bg-brand"}`} />
+        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#2B5FA8]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
         <button className="flex w-full items-start justify-between gap-3 text-left" onClick={() => { setOpen(isOpen ? null : v.id); setMoving(null); }} aria-expanded={isOpen}>
           <div className="min-w-0">
             <p className="font-display text-lg font-bold leading-tight">{timeOnly ? `${clock(v.starts_at)} – ${clock(new Date(Date.parse(v.starts_at) + v.minutes * 60_000).toISOString())}` : when(v.starts_at)}</p>
             <p className="truncate font-semibold">{v.first_name} {v.last_name} · {v.project_type}</p>
             <p className="truncate text-sm text-muted">{v.street}, {v.city}</p>
           </div>
-          <Tag tone={tone}>{tag}</Tag>
+          {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#E4ECF7] px-2 py-[3px] text-[11px] font-bold text-[#2B5FA8]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
         </button>
         {isOpen && details(v)}
       </li>
@@ -206,7 +230,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
                 className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl text-[15px] transition ${inMonth ? "" : "text-muted/40"} ${sel ? "bg-ink font-semibold text-white" : k === today ? "font-bold text-brand" : ""}`}>
                 {Number(k.slice(8))}
                 <span className="flex h-1.5 gap-0.5">
-                  {dv.slice(0, 3).map((v) => <span key={v.id} className={`h-1.5 w-1.5 rounded-full ${v.status === "failed" ? "bg-bad" : sel ? "bg-[#7FD1A3]" : "bg-brand"}`} />)}
+                  {dv.slice(0, 3).map((v) => { const t = visitState(v).tone; return <span key={v.id} className={`h-1.5 w-1.5 rounded-full ${t === "bad" ? "bg-bad" : t === "warn" ? "bg-[#D98A2B]" : t === "info" ? "bg-[#2B5FA8]" : t === "plain" ? "bg-[#C9C5BA]" : sel ? "bg-[#7FD1A3]" : "bg-brand"}`} />; })}
                   {Array.from({ length: Math.min(ni, 2) }, (_, i) => <span key={`i${i}`} className={`h-1.5 w-1.5 rounded-full ${sel ? "bg-[#9DBBE6]" : "bg-[#2B5FA8]"}`} />)}
                 </span>
               </button>

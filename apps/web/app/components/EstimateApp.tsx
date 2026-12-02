@@ -20,6 +20,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
   const [view, setView] = useState<"chat" | "list">(start);
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
   const [estimateId, setEstimateId] = useState<string | null>(null);
+  const visitRef = useRef<string | null>(null); // the visit this estimate was started from, if any
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", text: GREETING }]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +87,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     // "Start estimate" from a visit: fill in who, where and what they told us, then the tech adds the rest.
     const visit = q.get("visit");
     if (visit) {
+      visitRef.current = visit;
       history.replaceState(null, "", "/new");
       void (async () => {
         const r = await fetch("/api/bookings", { cache: "no-store" }).catch(() => null);
@@ -151,7 +153,8 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
 
   async function ensureEstimate(): Promise<string> {
     if (estimateId) return estimateId;
-    const r = await fetch("/api/estimates", { method: "POST" });
+    const r = await fetch("/api/estimates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ visitId: visitRef.current }) });
+    visitRef.current = null;
     if (r.status === 401) { location.reload(); throw new Error("signed out"); }
     const { id } = await r.json();
     setEstimateId(id);

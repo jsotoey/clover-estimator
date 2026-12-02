@@ -2,10 +2,14 @@ import { db } from "@/lib/db";
 import { getSession, unauthorized } from "@/lib/session";
 
 /** Start a new estimate conversation. */
-export async function POST() {
+export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return unauthorized();
+  const { visitId } = (await req.json().catch(() => ({}))) as { visitId?: string };
   const { rows } = await db().query<{ id: string }>(`INSERT INTO estimates (status, merchant_id) VALUES ('drafting', $1) RETURNING id`, [s.merchant.id]);
+  // Started from a visit: link them, so the visit shows "Estimate started / sent" instead of "How did it go?".
+  if (visitId && /^[0-9a-f-]{36}$/i.test(visitId))
+    await db().query(`UPDATE bookings SET estimate_id = $1 WHERE id = $2 AND merchant_id = $3`, [rows[0].id, visitId, s.merchant.id]).catch(() => {});
   return Response.json({ id: rows[0].id });
 }
 

@@ -9,6 +9,10 @@ export async function GET() {
   const { rows } = await db().query(
     `SELECT b.id, b.starts_at, b.minutes, b.first_name, b.last_name, b.email, b.phone, b.street, b.unit, b.city, b.zip,
             b.project_type, b.details, b.status, b.error, b.created_at,
+            to_jsonb(b) ->> 'outcome' AS outcome,
+            (SELECT e.status FROM estimates e WHERE e.id::text = to_jsonb(b) ->> 'estimate_id') AS estimate_status,
+            (SELECT e.accepted_at IS NOT NULL FROM estimates e WHERE e.id::text = to_jsonb(b) ->> 'estimate_id') AS estimate_accepted,
+            to_jsonb(b) ->> 'estimate_id' AS estimate_id,
             coalesce((SELECT array_agg('/api/files/' || f.id ORDER BY f.created_at) FROM files f WHERE f.booking_id = b.id), '{}') AS photos
      FROM bookings b
      WHERE b.merchant_id = $1 AND b.starts_at > now() - interval '14 days'
