@@ -121,7 +121,32 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     setMsgs(draft ? [{ role: "assistant", text: GREETING }, ...((d.chat ?? []) as { role: "user" | "assistant"; text: string }[])] : []);
     setReview(d.estimate && d.computed ? { estimate: d.estimate, computed: d.computed } : null);
     setStatus(draft ? null : d);
+    if (draft && d.ask) setAsk(d.ask);
     rememberCurrent(id, businessName);
+    // You left while the assistant was still answering: show that it's working and pick up its reply.
+    const p = pendingSince(id);
+    if (draft && p && (!d.updatedAt || new Date(d.updatedAt).getTime() < p - 1500)) waitForReply(id, p);
+  }
+
+  const PENDING = (id: string) => `fixro.pending.${id}`;
+  function pendingSince(id: string): number | null {
+    try { const v = Number(localStorage.getItem(PENDING(id))); return v && Date.now() - v < 120_000 ? v : null; } catch { return null; }
+  }
+  /** Poll until the reply you left behind is saved (the server keeps working after you leave), then show it. */
+  function waitForReply(id: string, since: number) {
+    setBusy(true);
+    const t = setInterval(async () => {
+      const r = await fetch(`/api/estimates/${id}`, { cache: "no-store" }).catch(() => null);
+      const d = r?.ok ? await r.json() : null;
+      const done = d?.updatedAt && new Date(d.updatedAt).getTime() >= since - 1500;
+      if (done || Date.now() - since > 120_000) {
+        clearInterval(t);
+        try { localStorage.removeItem(PENDING(id)); } catch { /* ignore */ }
+        setBusy(false);
+        if (done) await openEstimate(id);
+        else setError("That last message didn't get an answer. Send it again.");
+      }
+    }, 3000);
   }
 
   async function ensureEstimate(): Promise<string> {
@@ -172,6 +197,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     setAsk(null);
     try {
       const id = await ensureEstimate();
+      try { localStorage.setItem(PENDING(id), String(Date.now())); } catch { /* ignore */ }
       const r = await fetch("/api/chat", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ estimateId: id, message: text, photoCount: pendingPhotos }),
@@ -182,6 +208,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
       if (j.reply) setMsgs((m) => [...m, { role: "assistant", text: j.reply }]);
       if (j.review) { setReview(j.review); setChanging(false); }
       setAsk(j.ask ?? null);
+      try { localStorage.removeItem(PENDING(id)); } catch { /* ignore */ }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
