@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { closeContext, clearProfileLock, quietChromePrompts, forgetSavedSession, writeSavedSession, newPage, saveSession, VIEWPORT, workerProfileDir } from "./browser";
 import { checkSession, prefillCredentials } from "./clover/session";
+import { activeStore, heartbeat } from "./stores";
+import { problem } from "./alert";
 
 /** Ask the store's owner to sign in (once; reuses an open request for that store). Returns the request id. */
 export async function requestLogin(reason: string, merchantId: number): Promise<number> {
@@ -161,6 +163,23 @@ export async function runLiveLogin(id: number): Promise<boolean> {
     if (config.localSignin) {
       await page.close().catch(() => {});
       page = null;
+      // First let the bot sign itself back in with the password saved on this Mac (if there is one).
+      if (why[0]?.reason !== "switch") {
+        await setLogin(id, { message: "The bot is signing itself back in to Clover…" });
+        const auto = await autoSignin();
+        if (auto.ok) {
+          await setLogin(id, { status: "done", message: "The bot signed itself back in to Clover.", frame: null });
+          await logEvent(null, "login_done", { loginId: id, seconds: Math.round((Date.now() - started) / 1000), auto: true });
+          return true;
+        }
+        await logEvent(null, "auto_login_failed", { loginId: id, why: auto.why });
+        if (auto.why !== "no_password") {
+          await problem(`signin:${activeStore().slug}`, {
+            title: `Clover bot needs you (${activeStore().name})`,
+            message: `${AUTO_WHY[auto.why]} Sign the bot in on the Mac mini: a Chrome window is open there.`,
+          });
+        }
+      }
       return await runLocalSignin(id, started);
     }
     await page.goto(config.cloverLoginUrl, { waitUntil: "domcontentloaded", timeout: 30_000 });
@@ -233,6 +252,7 @@ async function runLocalSignin(id: number, started: number): Promise<boolean> {
       `DELETE FROM clover_login_input WHERE login_id = $1 AND kind = 'key' AND text = 'SigninDone' RETURNING id`, [id]
     );
     if (done.rowCount) break;
+    await heartbeat(process.env.BUILD_SHA?.slice(0, 7)); // still running, just waiting for you
     await new Promise((r) => setTimeout(r, 400)); // short, so "I'm signed in" is picked up right away
   }
   // Copy the sign-in (all cookies, including the temporary ones) before Chrome closes.
@@ -273,4 +293,136 @@ async function runLocalSignin(id: number, started: number): Promise<boolean> {
   } finally {
     await page.close().catch(() => {});
   }
+}
+
+export type AutoWhy = "no_password" | "too_soon" | "code" | "robot_check" | "wrong_password" | "no_form" | "timeout" | "error";
+
+/** Plain words for why the bot couldn't sign itself in (shown in the phone alert). */
+export const AUTO_WHY: Record<AutoWhy, string> = {
+  no_password: "No bot password is saved on the Mac.",
+  too_soon: "The bot already tried signing itself in a few minutes ago.",
+  code: "Clover asked for a text code.",
+  robot_check: "Clover showed a robot check.",
+  wrong_password: "Clover said the saved bot password is wrong.",
+  no_form: "Clover's login page looked different than expected.",
+  timeout: "Clover's login didn't finish.",
+  error: "Something went wrong opening Clover.",
+};
+
+const lastAuto = new Map<number, number>();
+/** Never more than one try in this window per store: repeated failed logins look suspicious to Clover. */
+export const AUTO_RETRY_MS = 45 * 60_000;
+export function autoAllowed(lastTry: number | undefined, now = Date.now()): boolean {
+  return lastTry === undefined || now - lastTry >= AUTO_RETRY_MS;
+}
+
+/** What the login page is showing right now (pure, so it can be tested). */
+export function loginState(path: string, text: string, robotFrame: boolean): "in" | AutoWhy | "wait" {
+  if (SIGNED_IN_PATH.test(path)) return "in";
+  if (robotFrame) return "robot_check";
+  if (/verification code|enter (the )?code|security code|one-time|verify (it'?s|your)/i.test(text)) return "code";
+  if (/incorrect|invalid (email|password)|doesn.t match|wrong password/i.test(text)) return "wrong_password";
+  return "wait";
+}
+
+/**
+ * Sign the bot back in by itself, the same way a person would: a plain Chrome window (no automation flags)
+ * on the bot's own profile, with the email and password from this Mac's settings file
+ * (CLOVER_EMAIL_<STORE> / CLOVER_PASSWORD_<STORE>). Ticks "Remember this browser", so Clover rarely asks
+ * for a code. Stops at once (and leaves it to a person) on a code, a robot check or a wrong password.
+ */
+export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: AutoWhy }> {
+  const st = activeStore();
+  if (!st.email || !st.password) return { ok: false, why: "no_password" };
+  if (!autoAllowed(lastAuto.get(st.id))) return { ok: false, why: "too_soon" };
+  lastAuto.set(st.id, Date.now());
+
+  const dir = workerProfileDir();
+  await closeContext();
+  clearProfileLock(dir);
+  quietChromePrompts(dir);
+  const chrome = spawn(config.chromeApp, [
+    `--user-data-dir=${dir}`, `--remote-debugging-port=${LOCAL_DEBUG_PORT}`, "--remote-debugging-address=127.0.0.1",
+    "--no-first-run", "--no-default-browser-check", "--new-window", config.cloverLoginUrl,
+  ], { stdio: "ignore" });
+  let exited = false;
+  chrome.on("exit", () => (exited = true));
+  chrome.on("error", () => (exited = true));
+  let result = await autoAttempt(st.email, st.password, () => exited).catch((e) => {
+    console.error("auto sign-in error:", e instanceof Error ? e.message : e);
+    return { ok: false, why: "error" } as const;
+  });
+  if (!exited) {
+    chrome.kill("SIGTERM");
+    for (let i = 0; i < 40 && !exited; i++) await new Promise((r) => setTimeout(r, 250));
+  }
+  await new Promise((r) => setTimeout(r, 300)); // let Chrome release the profile
+  if (result.ok) {
+    // Double-check in the bot's own browser, which reopens with the copied sign-in.
+    const page = await newPage();
+    try {
+      if (await checkSession(page)) await saveSession();
+      else result = { ok: false, why: "timeout" };
+    } finally { await page.close().catch(() => {}); }
+  }
+  console.log(`[auto sign-in] ${st.name}: ${result.ok ? "signed in" : result.why}`);
+  return result;
+}
+
+type AutoResult = { ok: true } | { ok: false; why: AutoWhy };
+
+/** The typing part of autoSignin, against the plain Chrome it opened. */
+async function autoAttempt(emailAddr: string, password: string, exited: () => boolean): Promise<AutoResult> {
+  {
+    let b: Awaited<ReturnType<typeof chromium.connectOverCDP>> | null = null;
+    for (let i = 0; i < 20 && !b && !exited(); i++) {
+      b = await chromium.connectOverCDP(`http://127.0.0.1:${LOCAL_DEBUG_PORT}`, { timeout: 3000 }).catch(() => null);
+      if (!b) await new Promise((r) => setTimeout(r, 500));
+    }
+    const ctx = b?.contexts()[0];
+    const page = ctx?.pages().find((p) => /clover\.com/.test(p.url())) ?? ctx?.pages()[0];
+    if (!b || !ctx || !page) return { ok: false, why: "error" };
+    await page.waitForLoadState("domcontentloaded", { timeout: 30_000 }).catch(() => {});
+    // Already signed in (a remembered session): nothing to type.
+    if (!SIGNED_IN_PATH.test(new URL(page.url()).pathname)) {
+      const email = page.getByLabel(/^email$/i).or(page.locator('input[type="email"]')).first();
+      if (!(await shows(email, 15_000))) {
+        if (SIGNED_IN_PATH.test(new URL(page.url()).pathname)) return finishAuto(ctx);
+        return { ok: false, why: "no_form" };
+      }
+      await email.fill(emailAddr);
+      const pw = page.getByLabel(/^password$/i).or(page.locator('input[type="password"]')).first();
+      if (!(await pw.isVisible().catch(() => false))) {
+        await page.getByRole("button", { name: /^(next|continue)$/i }).first().click({ timeout: 5000 }).catch(() => {});
+      }
+      if (!(await shows(pw, 8000))) return { ok: false, why: "no_form" };
+      await pw.fill(password);
+      await rememberBrowser(page);
+      const button = page.getByRole("button", { name: /^(log ?in|sign ?in)$/i }).first();
+      if (await button.isVisible().catch(() => false)) await button.click();
+      else await pw.press("Enter");
+    }
+    const until = Date.now() + 60_000;
+    while (Date.now() < until) {
+      const text = await page.locator("body").innerText({ timeout: 2000 }).catch(() => "");
+      let robot = false;
+      for (const f of await page.locator('iframe[title*="challenge" i]').all()) if (await f.isVisible().catch(() => false)) robot = true;
+      const state = loginState(new URL(page.url()).pathname, text, robot);
+      if (state === "in") {
+        await page.waitForTimeout(2000); // let Clover finish setting its cookies
+        return finishAuto(ctx);
+      }
+      if (state !== "wait") return { ok: false, why: state };
+      await page.waitForTimeout(1000);
+    }
+    return { ok: false, why: "timeout" };
+  }
+}
+
+/** Wait up to `ms` for an element to appear. */
+const shows = (l: import("playwright").Locator, ms: number) => l.waitFor({ state: "visible", timeout: ms }).then(() => true, () => false);
+
+async function finishAuto(ctx: import("playwright").BrowserContext): Promise<{ ok: true }> {
+  writeSavedSession(await ctx.cookies());
+  return { ok: true };
 }

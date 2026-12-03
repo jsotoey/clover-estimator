@@ -205,7 +205,11 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
         {/* 1. The bot computer */}
         <Row n={1} title="Bot computer" tone={!bot ? "plain" : bot.online ? "good" : "bad"}
           status={!bot ? "Checking…" : bot.online ? `Running${bot.seenAt ? ` · checked in ${ago(bot.seenAt)}` : ""}` : bot.known ? `Off since ${fmt(bot.seenAt!)}` : "No check-in yet"}>
-          <p className="text-[13px] leading-snug text-muted">The Mac that does the work in Clover for you (the Mac mini). It has to be on, plugged in and logged in; the bot starts by itself.</p>
+          <p className="text-[13px] leading-snug text-muted">The Mac that does the work in Clover for you (the Mac mini). It has to be on, plugged in and logged in; the bot starts by itself. If it stops checking in, your phone gets an alert.</p>
+          <button onClick={async () => {
+            const r = await fetch("/api/clover-login/test-alert", { method: "POST" }).then((x) => x.json()).catch(() => null);
+            setNote(r?.sent ? "Test alert sent. Check the ntfy app on your phone." : r?.problem ?? "Couldn't send the test alert.");
+          }} className="self-start text-[13px] font-semibold text-brand underline">Send a test alert to my phone</button>
           {bot && !bot.online && (
             <div className="flex flex-col gap-2 rounded-2xl bg-[#F3F1EC] p-3.5">
               <p className="text-[13px] font-semibold">To start it: open Terminal on the Mac, paste this, press Return.</p>
@@ -233,7 +237,7 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
                 <button className="h-11 rounded-xl bg-brand px-4 text-[14px] font-semibold text-white">Save</button>
               </form>
             )}
-            <span className="text-[12px] leading-snug text-muted">Its own Clover user (an Admin employee), not yours. The password stays with you; the app never stores it.</span>
+            <span className="text-[12px] leading-snug text-muted">Its own Clover user (an Admin employee), not yours. The app never stores the password. If you save it in the bot&apos;s settings file on the Mac mini, the bot signs itself back in when Clover signs it out.</span>
           </div>
           {!store?.paused && !live && (
             botTone === "good" ? (

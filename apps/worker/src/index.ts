@@ -12,6 +12,8 @@ import { checkAcceptances, createInvoiceRows, processInvoice } from "./invoices"
 import { fillEstimate } from "./clover/fillEstimate";
 import { addScreenshot, claimNext, db, logEvent, setStatus } from "./db";
 import { claimLoginRequest, requestLogin, runLiveLogin } from "./liveLogin";
+import { fixed, problem } from "./alert";
+import { sleptMinutes } from "./sleep";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,9 +67,11 @@ async function handleLoginRequest(): Promise<boolean> {
       if (right === false) console.warn(`[store guard] ${store.name}: this Clover login opens a different store.`);
     } catch { /* the next keep-alive check fills it in */ } finally { await page.close().catch(() => {}); }
     await releaseWaitingEstimates(store.id);
+    await fixed(`signin:${store.slug}`, { title: `Clover bot is signed in (${store.name})`, message: "All set. Anything that was waiting is going into Clover now." });
   }
   return true;
 }
+
 
 /** With the test lock on, only send when the customer's email or phone is on the list. */
 function allowedToSend(raw: unknown): boolean {
@@ -181,13 +185,32 @@ async function main() {
   // Loop watchdog: if one job ever freezes the loop (a browser call that never returns), restart the
   // worker instead of sitting dead. mac-autorun.sh restarts it on exit code 42.
   let lastTick = Date.now();
+  let lastWatch = Date.now();
   setInterval(() => {
+    // This check runs every minute. A much longer gap means the computer was asleep, not that the loop
+    // froze: give the loop time to wake up instead of restarting (the loop reports the sleep itself).
+    const asleep = Date.now() - lastWatch > 3 * 60_000;
+    lastWatch = Date.now();
+    if (asleep) { lastTick = Math.max(lastTick, Date.now()); return; }
     if (Date.now() - lastTick < 10 * 60_000) return;
     console.error("The worker loop has been stuck for 10 minutes. Restarting...");
     saveSession().catch(() => {}).finally(() => process.exit(42));
     setTimeout(() => process.exit(42), 15_000).unref();
   }, 60_000).unref();
+  let lastPass = Date.now();
   for (;;) {
+    // A pass normally starts every few seconds. A long gap with no restart means the whole computer slept
+    // (timers stop too), and Clover may have signed the bot out meanwhile.
+    const slept = sleptMinutes(lastPass, Date.now(), 15 * 60_000);
+    lastPass = Date.now();
+    if (slept >= 10) {
+      await logEvent(null, "computer_slept", { minutes: slept });
+      await problem("computer-slept", {
+        title: "The bot's Mac was asleep",
+        message: `The Mac mini was asleep for about ${slept >= 120 ? `${Math.round(slept / 60)} hours` : `${slept} minutes`}, so nothing went into Clover meanwhile. It's awake now and catching up. To stop this, run the no-sleep command from the setup sheet once.`,
+      }, 1);
+      lastKeepAlive.clear(); // check every store's sign-in right away
+    }
     lastTick = Date.now();
     await heartbeat(process.env.BUILD_SHA?.slice(0, 7));
     try {
@@ -199,7 +222,7 @@ async function main() {
       lastTick = Date.now() + config.liveLoginTimeoutMs; // a live sign-in may take up to 30 minutes
       const signedInNow = await handleLoginRequest();
       lastTick = Date.now();
-      if (signedInNow) continue;
+      if (signedInNow) { lastPass = Date.now(); continue; } // a sign-in may take a while; that's not sleep
       if (await processEstimate()) continue;
       if (await processInvoice(allowedToSend).catch((e) => { console.error("invoice error", e); return false; })) continue;
       await planMissingInstalls().catch((e) => console.error("install sweep error", e));
@@ -211,7 +234,7 @@ async function main() {
       // While idle, visit each signed-in store's Clover every 10 minutes so an idle sign-out doesn't happen.
       // Not for signed-out stores: loading Clover's login page over and over only adds suspicion.
       for (const store of await loadStores()) {
-        if (signedIn.get(store.id) === false) continue;
+        if (signedIn.get(store.id) === false && Date.now() - (lastKeepAlive.get(store.id) ?? 0) < 60 * 60 * 1000) continue;
         if (Date.now() - (lastKeepAlive.get(store.id) ?? 0) < 10 * 60 * 1000) continue;
         lastKeepAlive.set(store.id, Date.now());
         await useStore(store);
@@ -222,6 +245,8 @@ async function main() {
           const right = ok ? await storeShown(page) : null;
           await recordCloverState(store.id, ok, right);
           if (ok) await saveSession();
+          // Signed out: start getting back in now (the bot tries by itself first), not when the next job arrives.
+          else await requestLogin("keepalive", store.id);
           await logEvent(null, "keepalive", { store: store.slug, signedIn: ok, rightStore: right });
         } finally {
           await page.close().catch(() => {});
