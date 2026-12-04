@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { db, logEvent } from "./db";
 import { config } from "./config";
@@ -313,13 +317,33 @@ export const AUTO_WHY: Record<AutoWhy, string> = {
   too_soon: "The bot already tried signing itself in a few minutes ago.",
   code: "Clover asked for a text code.",
   robot_check: "Clover showed a robot check.",
-  wrong_password: "Clover said the saved bot password is wrong.",
+  wrong_password: "Clover refused the saved bot password, so the bot won't try it again (Clover locks the account after a few wrong tries). Re-run the setup script on the Mac mini with the right password.",
   no_form: "Clover's login page looked different than expected.",
   timeout: "Clover's login didn't finish.",
   error: "Something went wrong opening Clover.",
 };
 
 const lastAuto = new Map<number, number>();
+/** A short one-way tag of the saved password (never the password), to tell "same password as before" apart. */
+export function passwordTag(pw: string): string {
+  return createHash("sha256").update(`clover-bot|${pw}`).digest("hex").slice(0, 12);
+}
+async function refusedBefore(merchantId: number, tag: string): Promise<boolean> {
+  // Also counts a refusal seen since the settings file was last saved (covers refusals logged before tags existed).
+  let saved: Date | null = null;
+  try { saved = statSync(join(homedir(), ".clover-worker.env")).mtime; } catch { /* no settings file */ }
+  const { rowCount } = await db().query(
+    `SELECT 1 FROM events WHERE
+       (type = 'auto_login_refused' AND (detail->>'merchantId')::int = $1 AND detail->>'pw' = $2)
+       OR ($3::timestamptz IS NOT NULL AND type = 'auto_login_page' AND created_at > $3::timestamptz
+           AND detail->>'why' IN ('timeout', 'wrong_password', 'no_form')
+           AND coalesce((detail->>'merchantId')::int, $1) = $1)
+     LIMIT 1`,
+    [merchantId, tag, saved]
+  ).catch(() => ({ rowCount: 1 })); // can't check: don't risk a lockout
+  return (rowCount ?? 0) > 0;
+}
+
 /** Last try from the event log, so a restart doesn't allow an immediate second try. */
 async function lastAutoTry(merchantId: number): Promise<number | undefined> {
   const { rows } = await db().query<{ at: Date }>(
@@ -338,7 +362,7 @@ export function loginState(path: string, text: string, robotFrame: boolean): "in
   if (SIGNED_IN_PATH.test(path)) return "in";
   if (robotFrame) return "robot_check";
   if (/verification code|enter (the )?code|security code|one-time|verify (it'?s|your)/i.test(text)) return "code";
-  if (/incorrect|invalid (email|password)|doesn.t match|wrong password/i.test(text)) return "wrong_password";
+  if (/incorrect|invalid (email|password)|doesn.t match|wrong password|login attempts|restrict your access|locked/i.test(text)) return "wrong_password";
   return "wait";
 }
 
@@ -352,9 +376,12 @@ export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: Aut
   const st = activeStore();
   // Only a bot login saved for this exact store; never the old shared CLOVER_EMAIL/CLOVER_PASSWORD (a person's own).
   if (!st.botLogin) return { ok: false, why: "no_password" };
+  // A refused password must never be retried: Clover locks the account after a few wrong tries.
+  // It stays off until the saved password is changed (re-run the setup script).
+  if (await refusedBefore(st.id, passwordTag(st.botLogin.password))) return { ok: false, why: "wrong_password" };
   if (!autoAllowed(lastAuto.get(st.id) ?? (await lastAutoTry(st.id)))) return { ok: false, why: "too_soon" };
   lastAuto.set(st.id, Date.now());
-  await logEvent(null, "auto_login_try", { merchantId: st.id });
+  await logEvent(null, "auto_login_try", { merchantId: st.id, pw: passwordTag(st.botLogin.password) });
 
   const dir = workerProfileDir();
   await closeContext();
@@ -384,6 +411,9 @@ export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: Aut
       else result = { ok: false, why: "timeout" };
     } finally { await page.close().catch(() => {}); }
   }
+  if (!result.ok && (result.why === "wrong_password" || result.why === "timeout" || result.why === "no_form"))
+    // Anything that isn't a clear success or a code/robot check counts as refused: don't try that password again.
+    await logEvent(null, "auto_login_refused", { merchantId: st.id, pw: passwordTag(st.botLogin.password), why: result.why });
   console.log(`[auto sign-in] ${st.name}: ${result.ok ? "signed in" : result.why}`);
   return result;
 }
@@ -443,7 +473,7 @@ async function autoAttempt(emailAddr: string, password: string, exited: () => bo
 /** Picture + page outline of where a self sign-in stopped (password boxes hidden), for fixing it. */
 async function snap(page: import("playwright").Page, why: string) {
   const url = await capture(page, `auto-signin-${why}`, { aria: true }).catch(() => null);
-  await logEvent(null, "auto_login_page", { why, url: page.url().split("?")[0], screenshot: url });
+  await logEvent(null, "auto_login_page", { why, merchantId: activeStore().id, url: page.url().split("?")[0], screenshot: url });
 }
 
 /** Wait up to `ms` for an element to appear. */
