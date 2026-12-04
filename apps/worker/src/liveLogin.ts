@@ -173,6 +173,16 @@ export async function runLiveLogin(id: number): Promise<boolean> {
           return true;
         }
         await logEvent(null, "auto_login_failed", { loginId: id, why: auto.why });
+        if (why[0]?.reason === "keepalive") {
+          // Found by the routine check, not by a job: don't sit on a sign-in window for 30 minutes.
+          // Tell the app (and the phone); the person taps Sign the bot in when ready.
+          await setLogin(id, { status: "failed", message: `${AUTO_WHY[auto.why]} Tap Sign the bot in.`, frame: null });
+          if (auto.why !== "no_password") await problem(`signin:${activeStore().slug}`, {
+            title: `Clover bot needs you (${activeStore().name})`,
+            message: `${AUTO_WHY[auto.why]} Open the app's Clover tab and tap Sign the bot in.`,
+          });
+          return false;
+        }
         if (auto.why !== "no_password") {
           await problem(`signin:${activeStore().slug}`, {
             title: `Clover bot needs you (${activeStore().name})`,
@@ -310,6 +320,13 @@ export const AUTO_WHY: Record<AutoWhy, string> = {
 };
 
 const lastAuto = new Map<number, number>();
+/** Last try from the event log, so a restart doesn't allow an immediate second try. */
+async function lastAutoTry(merchantId: number): Promise<number | undefined> {
+  const { rows } = await db().query<{ at: Date }>(
+    `SELECT max(created_at) AS at FROM events WHERE type = 'auto_login_try' AND (detail->>'merchantId')::int = $1`, [merchantId]
+  ).catch(() => ({ rows: [] as { at: Date }[] }));
+  return rows[0]?.at ? new Date(rows[0].at).getTime() : undefined;
+}
 /** Never more than one try in this window per store: repeated failed logins look suspicious to Clover. */
 export const AUTO_RETRY_MS = 45 * 60_000;
 export function autoAllowed(lastTry: number | undefined, now = Date.now()): boolean {
@@ -333,9 +350,11 @@ export function loginState(path: string, text: string, robotFrame: boolean): "in
  */
 export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: AutoWhy }> {
   const st = activeStore();
-  if (!st.email || !st.password) return { ok: false, why: "no_password" };
-  if (!autoAllowed(lastAuto.get(st.id))) return { ok: false, why: "too_soon" };
+  // Only a bot login saved for this exact store; never the old shared CLOVER_EMAIL/CLOVER_PASSWORD (a person's own).
+  if (!st.botLogin) return { ok: false, why: "no_password" };
+  if (!autoAllowed(lastAuto.get(st.id) ?? (await lastAutoTry(st.id)))) return { ok: false, why: "too_soon" };
   lastAuto.set(st.id, Date.now());
+  await logEvent(null, "auto_login_try", { merchantId: st.id });
 
   const dir = workerProfileDir();
   await closeContext();
@@ -348,7 +367,7 @@ export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: Aut
   let exited = false;
   chrome.on("exit", () => (exited = true));
   chrome.on("error", () => (exited = true));
-  let result = await autoAttempt(st.email, st.password, () => exited).catch((e) => {
+  let result = await autoAttempt(st.botLogin.email, st.botLogin.password, () => exited).catch((e) => {
     console.error("auto sign-in error:", e instanceof Error ? e.message : e);
     return { ok: false, why: "error" } as const;
   });

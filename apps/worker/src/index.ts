@@ -234,7 +234,8 @@ async function main() {
       // While idle, visit each signed-in store's Clover every 10 minutes so an idle sign-out doesn't happen.
       // Not for signed-out stores: loading Clover's login page over and over only adds suspicion.
       for (const store of await loadStores()) {
-        if (signedIn.get(store.id) === false && Date.now() - (lastKeepAlive.get(store.id) ?? 0) < 60 * 60 * 1000) continue;
+        // Signed-out stores: recheck hourly only if the bot can sign that store in by itself.
+        if (signedIn.get(store.id) === false && (!store.botLogin || Date.now() - (lastKeepAlive.get(store.id) ?? 0) < 60 * 60 * 1000)) continue;
         if (Date.now() - (lastKeepAlive.get(store.id) ?? 0) < 10 * 60 * 1000) continue;
         lastKeepAlive.set(store.id, Date.now());
         await useStore(store);
@@ -246,7 +247,7 @@ async function main() {
           await recordCloverState(store.id, ok, right);
           if (ok) await saveSession();
           // Signed out: start getting back in now (the bot tries by itself first), not when the next job arrives.
-          else await requestLogin("keepalive", store.id);
+          else if (store.botLogin) await requestLogin("keepalive", store.id);
           await logEvent(null, "keepalive", { store: store.slug, signedIn: ok, rightStore: right });
         } finally {
           await page.close().catch(() => {});

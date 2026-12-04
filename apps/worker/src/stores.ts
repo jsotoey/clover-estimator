@@ -11,6 +11,8 @@ import { db } from "./db";
 export interface Store {
   id: number; slug: string; name: string; cloverName: string; taxRate: number;
   primary: boolean; dataDir: string; email?: string; password?: string;
+  /** Saved for this store by name (CLOVER_EMAIL_<STORE> / CLOVER_PASSWORD_<STORE>): only these may sign in by themselves. */
+  botLogin?: { email: string; password: string };
 }
 
 let cache: { at: number; stores: Store[] } | null = null;
@@ -27,6 +29,7 @@ export async function loadStores(force = false): Promise<Store[]> {
       dataDir: primary ? config.dataDir : path.join(config.dataDir, "stores", r.slug),
       email: process.env[env.email] ?? (primary ? process.env.CLOVER_EMAIL : undefined),
       password: process.env[env.password] ?? (primary ? process.env.CLOVER_PASSWORD : undefined),
+      botLogin: process.env[env.email] && process.env[env.password] ? { email: process.env[env.email]!, password: process.env[env.password]! } : undefined,
     };
   });
   cache = { at: Date.now(), stores };
