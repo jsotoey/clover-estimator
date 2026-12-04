@@ -3,7 +3,7 @@ import { db, logEvent } from "./db";
 import { config } from "./config";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import { closeContext, clearProfileLock, quietChromePrompts, forgetSavedSession, writeSavedSession, newPage, saveSession, VIEWPORT, workerProfileDir } from "./browser";
+import { capture, closeContext, clearProfileLock, quietChromePrompts, forgetSavedSession, writeSavedSession, newPage, saveSession, VIEWPORT, workerProfileDir } from "./browser";
 import { checkSession, prefillCredentials } from "./clover/session";
 import { activeStore, heartbeat } from "./stores";
 import { problem } from "./alert";
@@ -407,6 +407,7 @@ async function autoAttempt(emailAddr: string, password: string, exited: () => bo
       const email = page.getByLabel(/^email$/i).or(page.locator('input[type="email"]')).first();
       if (!(await shows(email, 15_000))) {
         if (SIGNED_IN_PATH.test(new URL(page.url()).pathname)) return finishAuto(ctx);
+        await snap(page, "no_form");
         return { ok: false, why: "no_form" };
       }
       await email.fill(emailAddr);
@@ -414,7 +415,7 @@ async function autoAttempt(emailAddr: string, password: string, exited: () => bo
       if (!(await pw.isVisible().catch(() => false))) {
         await page.getByRole("button", { name: /^(next|continue)$/i }).first().click({ timeout: 5000 }).catch(() => {});
       }
-      if (!(await shows(pw, 8000))) return { ok: false, why: "no_form" };
+      if (!(await shows(pw, 8000))) { await snap(page, "no_form"); return { ok: false, why: "no_form" }; }
       await pw.fill(password);
       await rememberBrowser(page);
       const button = page.getByRole("button", { name: /^(log ?in|sign ?in)$/i }).first();
@@ -431,11 +432,18 @@ async function autoAttempt(emailAddr: string, password: string, exited: () => bo
         await page.waitForTimeout(2000); // let Clover finish setting its cookies
         return finishAuto(ctx);
       }
-      if (state !== "wait") return { ok: false, why: state };
+      if (state !== "wait") { await snap(page, state); return { ok: false, why: state }; }
       await page.waitForTimeout(1000);
     }
+    await snap(page, "timeout");
     return { ok: false, why: "timeout" };
   }
+}
+
+/** Picture + page outline of where a self sign-in stopped (password boxes hidden), for fixing it. */
+async function snap(page: import("playwright").Page, why: string) {
+  const url = await capture(page, `auto-signin-${why}`, { aria: true }).catch(() => null);
+  await logEvent(null, "auto_login_page", { why, url: page.url().split("?")[0], screenshot: url });
 }
 
 /** Wait up to `ms` for an element to appear. */
