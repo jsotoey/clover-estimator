@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import ResumeBar from "./ResumeBar";
 
 /** Shared look for every screen (from the approved Nov 21 mockups). */
 
@@ -84,7 +85,11 @@ const NAV_ICONS = {
 };
 
 /** Bottom menu, where the thumb is: Today / Estimates / + / Calendar / Clover. */
-export function BottomNav({ active, onNew, onList }: { active: "today" | "new" | "list" | "visits" | "clover"; onNew?: () => void; onList?: () => void }) {
+export function BottomNav({ active, onNew, onList, store, exceptId }: {
+  active: "today" | "new" | "list" | "visits" | "clover"; onNew?: () => void; onList?: () => void;
+  /** Show the "unfinished estimate" bar for this store just above the menu. */
+  store?: string; exceptId?: string | null;
+}) {
   const items = [
     { key: "today" as const, label: "Today", href: "/", on: undefined },
     { key: "list" as const, label: "Estimates", href: "/estimates", on: onList },
@@ -93,7 +98,9 @@ export function BottomNav({ active, onNew, onList }: { active: "today" | "new" |
     { key: "clover" as const, label: "Clover", href: "/clover", on: undefined },
   ];
   return (
-    <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-5 items-start border-t border-line/70 bg-white/95 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
+    <div className="sticky bottom-0 z-20">
+    {store && <ResumeBar store={store} exceptId={exceptId} />}
+    <nav aria-label="Main" className="grid grid-cols-5 items-start border-t border-line/70 bg-white/95 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
       {items.map((it) => {
         const isOn = it.key === active;
         if (it.key === "new") {
@@ -115,6 +122,7 @@ export function BottomNav({ active, onNew, onList }: { active: "today" | "new" |
           : <a key={it.key} href={it.href} className={cls} aria-current={isOn ? "page" : undefined}>{inner}</a>;
       })}
     </nav>
+    </div>
   );
 }
 

@@ -17,7 +17,7 @@ function forget() { try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 
 type Info = { id: string; name: string; next: string; draft: boolean; done: boolean; tone: string; totalCents: number | null };
 
-/** A slim bar at the top of a screen: what you're working on, and one tap back to it. */
+/** A bar just above the bottom menu: what you're working on, and one tap back to it. */
 export default function ResumeBar({ store, exceptId }: { store: string; exceptId?: string | null }) {
   const [info, setInfo] = useState<Info | null>(null);
 
@@ -40,22 +40,28 @@ export default function ResumeBar({ store, exceptId }: { store: string; exceptId
   }, [store, exceptId]);
 
   if (!info) return null;
-  const dot = info.tone === "bad" ? "bg-[#FF8A7A]" : info.done ? "bg-[#7FD1A3]" : info.draft ? "bg-[#F4BE2C]" : "bg-[#9DBBE6]";
+  // Amber = an estimate you haven't finished (the design's "always on top of the bottom menu" bar).
+  // After it's sent it becomes a quieter dark bar that tracks where it is.
+  const amber = info.draft;
   return (
-    <div className="px-4 pb-1 pt-1">
-      <div className="flex items-center gap-1 rounded-2xl bg-[#14181B] text-white shadow-[0_6px_18px_rgba(20,24,27,.16)]">
-        <a href={`/estimates?id=${info.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
-          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+    <div className="px-3 pb-2">
+      <div className={`flex items-center gap-1 rounded-[18px] ${amber ? "bg-[#F2B33D] text-ink shadow-[0_10px_24px_rgba(242,179,61,.45)]" : "bg-[#14181B] text-white shadow-[0_8px_20px_rgba(20,24,27,.22)]"}`}>
+        <a href={`/estimates?id=${info.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 pr-2">
+          {amber ? (
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+          ) : (
+            <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${info.tone === "bad" ? "bg-[#FF8A7A]" : info.done ? "bg-[#7FD1A3]" : "bg-[#9DBBE6]"}`} />
+          )}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-white/55">{info.draft ? "Pick up where you left off" : info.done ? "Last estimate" : "Tracking"}</span>
-            <span className="truncate text-[15px] font-semibold">
-              {info.name}{info.totalCents != null && <span className="font-normal text-white/70"> · {money(info.totalCents)}</span>}
+            <span className={`text-[11px] font-bold uppercase tracking-[0.06em] ${amber ? "opacity-70" : "text-white/55"}`}>{amber ? "Unfinished estimate" : info.done ? "Last estimate" : "Tracking"}</span>
+            <span className="truncate text-[14px] font-bold">
+              {info.name}{info.totalCents != null && <span className={amber ? "font-semibold opacity-80" : "font-normal text-white/70"}> · {money(info.totalCents)}</span>}
             </span>
-            <span className="truncate text-[13px] text-white/70">{info.next}</span>
+            {!amber && <span className="truncate text-[12px] text-white/70">{info.next}</span>}
           </span>
-          <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-[13px] font-bold text-ink">{info.draft ? "Continue" : "Open"}</span>
+          <span className={`shrink-0 rounded-xl px-3 py-2 text-[13px] font-bold ${amber ? "bg-[#14181B] text-white" : "bg-white text-ink"}`}>{amber ? "Continue" : "Open"}</span>
         </a>
-        <button onClick={() => { forget(); setInfo(null); }} aria-label="Hide this" className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/50 hover:text-white">
+        <button onClick={() => { forget(); setInfo(null); }} aria-label="Hide this" className={`mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${amber ? "text-ink/50 hover:text-ink" : "text-white/50 hover:text-white"}`}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>

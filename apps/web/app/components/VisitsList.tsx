@@ -1,5 +1,4 @@
 "use client";
-import ResumeBar from "./ResumeBar";
 import { visitState } from "@/lib/visitState";
 import { useEffect, useMemo, useState } from "react";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, btnPrimary, type Tone } from "./ui";
@@ -44,6 +43,11 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   const [msg, setMsg] = useState("");
   const [view, setView] = useState<View>("calendar");
   const [focus, setFocus] = useState(() => dayKey(Date.now()));
+  // Links from Today (?day=YYYY-MM-DD) open the calendar on that day.
+  useEffect(() => {
+    const d = new URLSearchParams(location.search).get("day");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setFocus(d);
+  }, []);
   const [moving, setMoving] = useState<string | null>(null);
 
   async function load() {
@@ -207,35 +211,53 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     );
   };
 
+  /** Compact month: each day shows who's booked (green visit, blue install, red not on Clover, gray done). */
   const month = () => {
     const first = (() => { const d = toD(focus); d.setUTCDate(1); return d.toISOString().slice(0, 10); })();
     const start = weekStart(first);
-    const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
     const m = first.slice(0, 7);
+    const lastCell = addDays(weekStart(addDays(first, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate() - 1)), 6);
+    const cells: string[] = [];
+    for (let k = start; k <= lastCell; k = addDays(k, 1)) cells.push(k);
+    const chip = (key: string, text: string, cls: string) => (
+      <span key={key} className={`mt-[2px] block truncate rounded-[5px] px-1 py-[2px] text-left text-[9px] font-bold leading-tight ${cls}`}>{text}</span>
+    );
+    const firstName = (v: Visit) => v.first_name.replace(/^TEST$/i, v.last_name) || v.last_name;
     return (
-      <div className={`${card} p-3`}>
-        <div className="grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
-          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <div key={i} className="py-1">{d}</div>)}
+      <div className={`${card} p-2`}>
+        <div className="grid grid-cols-7 pb-1 pt-0.5 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-muted">
+          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <div key={i}>{d}</div>)}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5">
           {cells.map((k) => {
             const dv = byDay.get(k) ?? [];
-            const n = dv.length;
-            const ni = installsByDay.get(k)?.length ?? 0;
+            const di = installsByDay.get(k) ?? [];
             const inMonth = k.slice(0, 7) === m;
             const sel = k === focus;
+            const chips = [
+              ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#C43A31] text-white" : "bg-[#2B5FA8] text-white" })),
+              ...dv.map((v) => {
+                const t = visitState(v).tone;
+                const cls = t === "bad" ? "bg-[#C43A31] text-white" : t === "plain" ? "bg-[#DEDBD2] text-ink" : t === "warn" ? "bg-[#F2B33D] text-ink" : t === "info" ? "bg-[#2B5FA8] text-white" : "bg-brand text-white";
+                return { key: v.id, text: firstName(v), cls };
+              }),
+            ];
             return (
-              <button key={k} onClick={() => { setFocus(k); setOpen(null); }} aria-pressed={k === focus}
-                aria-label={`${label(k, { weekday: "long", month: "long", day: "numeric" })}${n ? `, ${n} visit${n > 1 ? "s" : ""}` : ""}${ni ? `, ${ni} install${ni > 1 ? "s" : ""}` : ""}`}
-                className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl text-[15px] transition ${inMonth ? "" : "text-muted/40"} ${sel ? "bg-ink font-semibold text-white" : k === today ? "font-bold text-brand" : ""}`}>
-                {Number(k.slice(8))}
-                <span className="flex h-1.5 gap-0.5">
-                  {dv.slice(0, 3).map((v) => { const t = visitState(v).tone; return <span key={v.id} className={`h-1.5 w-1.5 rounded-full ${t === "bad" ? "bg-bad" : t === "warn" ? "bg-[#D98A2B]" : t === "info" ? "bg-[#2B5FA8]" : t === "plain" ? "bg-[#C9C5BA]" : sel ? "bg-[#7FD1A3]" : "bg-brand"}`} />; })}
-                  {Array.from({ length: Math.min(ni, 2) }, (_, i) => <span key={`i${i}`} className={`h-1.5 w-1.5 rounded-full ${sel ? "bg-[#9DBBE6]" : "bg-[#2B5FA8]"}`} />)}
-                </span>
+              <button key={k} onClick={() => { setFocus(k); setOpen(null); }} aria-pressed={sel}
+                aria-label={`${label(k, { weekday: "long", month: "long", day: "numeric" })}${dv.length ? `: ${dv.map((v) => `${v.first_name} ${v.last_name}`).join(", ")}` : ""}${di.length ? `, ${di.length} install${di.length > 1 ? "s" : ""}` : ""}`}
+                className={`flex min-h-[58px] min-w-0 flex-col rounded-[10px] p-[3px] transition ${sel ? "bg-ink text-white" : k === today ? "bg-brand-soft" : ""}`}>
+                <span className={`px-[3px] text-left text-[12px] ${sel ? "font-bold text-white" : !inMonth ? "font-semibold text-[#B9B5AA]" : k === today ? "font-bold text-brand" : "font-semibold"}`}>{Number(k.slice(8))}</span>
+                {chips.slice(0, 2).map((c) => chip(c.key, c.text, c.cls))}
+                {chips.length > 2 && <span className={`px-[3px] text-left text-[9px] font-bold ${sel ? "text-white/70" : "text-muted"}`}>+{chips.length - 2} more</span>}
               </button>
             );
           })}
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 px-1.5 pb-0.5 pt-2 text-[11px] font-semibold text-muted">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-brand" />Visit</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#2B5FA8]" />Install</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#C43A31]" />Not on Clover</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#DEDBD2]" />Done</span>
         </div>
       </div>
     );
@@ -249,27 +271,28 @@ export default function VisitsList({ businessName }: { businessName: string }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
-      <TopBar title="Calendar" business={businessName}
-        right={url ? <a href={url} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">Booking page ↗</a> : undefined} />
-      <ResumeBar store={businessName} />
-      <main className="flex flex-1 flex-col gap-4 p-4 pb-6">
-        {!url && visits && <p className="text-sm text-muted">Online booking is off for this store.</p>}
-
-        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#ECEAE3] p-1 text-[13px] font-semibold" role="tablist">
-          {(["calendar", "list"] as View[]).map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-              className={`h-9 rounded-xl capitalize transition ${view === v ? "bg-white shadow-[0_1px_3px_rgba(20,24,27,.12)]" : "text-muted"}`}>{v === "calendar" ? "Month" : "List"}</button>
-          ))}
-        </div>
-        {view === "calendar" && (
-          <div className="flex items-center justify-between">
-            <button onClick={() => step(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Previous month">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg></button>
-            <button onClick={() => { setFocus(today); setOpen(null); }} className="font-display text-xl font-bold tracking-tight">{title}</button>
-            <button onClick={() => step(1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Next month">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg></button>
+      <TopBar title={view === "calendar" ? label(focus, { month: "long" }) : "Calendar"} business={businessName}
+        right={<span className="flex shrink-0 gap-1.5">
+          <button onClick={() => { setFocus(today); setOpen(null); setView("calendar"); }} className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold shadow-[0_1px_2px_rgba(20,24,27,.08)]">Today</button>
+          {url && <a href={url} target="_blank" rel="noreferrer" className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">Booking ↗</a>}
+        </span>} />
+      <main className="flex flex-1 flex-col gap-3 px-3 pb-6 pt-1">
+        <div className="flex items-center gap-2">
+          {view === "calendar" && <>
+            <button onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Previous month">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg></button>
+            <span className="min-w-[44px] text-center text-[13px] font-semibold text-muted">{title.split(" ")[1]}</span>
+            <button onClick={() => step(1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Next month">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg></button>
+          </>}
+          <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-[#ECEAE3] p-1 text-[12px] font-semibold" role="tablist">
+            {(["calendar", "list"] as View[]).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                className={`h-7 rounded-lg px-3 transition ${view === v ? "bg-white shadow-[0_1px_3px_rgba(20,24,27,.12)]" : "text-muted"}`}>{v === "calendar" ? "Month" : "List"}</button>
+            ))}
           </div>
-        )}
+        </div>
+        {!url && visits && <p className="text-sm text-muted">Online booking is off for this store.</p>}
 
         {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
         {!visits && <p className="text-sm text-muted">Loading…</p>}
@@ -282,7 +305,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         )}
         {visits && view === "calendar" && <>{month()}{dayList(focus)}{upcomingAfter(focus)}</>}
       </main>
-      <BottomNav active="visits" />
+      <BottomNav active="visits" store={businessName} />
     </div>
   );
 }

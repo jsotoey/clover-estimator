@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StoreSwitcher from "./StoreSwitcher";
-import ResumeBar from "./ResumeBar";
 import { TopBar, BottomNav, FixroMark, SectionLabel, card, btnPrimary, btnSecondary } from "./ui";
 
 type Login = { id: number; status: string; reason: string | null; message: string | null; typing?: boolean; created_at: string; finished_at: string | null };
@@ -194,7 +193,6 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
       <TopBar title="Clover" business={<StoreSwitcher name={businessName} admin={admin} />} />
-      <ResumeBar store={businessName} />
       <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
 
       <p className="px-1 text-[14px] leading-snug text-muted">
@@ -357,7 +355,7 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
         <div className="flex items-center gap-2 text-xs text-muted"><span>Powered by</span><FixroMark variant="light" size="sm" /></div>
       </div>
       </div>
-      <BottomNav active="clover" />
+      <BottomNav active="clover" store={businessName} />
     </main>
   );
 }

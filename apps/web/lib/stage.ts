@@ -65,3 +65,27 @@ export function stage(x: StageInput): {
 
 export const initials = (name: string | null | undefined) =>
   (name ?? "?").replace(/^test\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
+/** The tiles on the Estimates screen, in the order a job moves through them. */
+export type Bucket = "fix" | "draft" | "yes" | "deposit" | "install" | "done" | "other";
+export const BUCKETS: { key: Exclude<Bucket, "other">; label: string; empty: string }[] = [
+  { key: "fix", label: "Needs fixing", empty: "Nothing broken." },
+  { key: "draft", label: "Drafts", empty: "No unfinished estimates." },
+  { key: "yes", label: "Waiting for a yes", empty: "No one is deciding right now." },
+  { key: "deposit", label: "Deposit due", empty: "No deposits due." },
+  { key: "install", label: "Installs", empty: "No installs coming up." },
+  { key: "done", label: "Paid", empty: "Nothing paid yet." },
+];
+
+/** Which tile an estimate sits under (uses the same stage() as the rest of the app). */
+export function bucket(x: StageInput): Bucket {
+  const s = stage(x);
+  if (s.tone === "bad") return "fix";
+  if (x.status === "drafting" || x.status === "ready_for_review") return "draft";
+  if (s.group === "paid") return "done";
+  if (x.status !== "sent" || s.group === "other") return x.status === "approved" || x.status === "sending" ? "yes" : "other";
+  if (!x.acceptedAt) return "yes";
+  // Accepted: deposit step (if this job has one), then the install, then the balance.
+  if (s.steps.length === 5) return s.done <= 2 ? "deposit" : "install";
+  return "install";
+}

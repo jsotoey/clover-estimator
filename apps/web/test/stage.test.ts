@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stage, initials } from "../lib/stage";
+import { stage, initials, bucket } from "../lib/stage";
 
 const base = { status: "sent", error: null, acceptedAt: null as string | null, invoices: [] as { kind: string; status: string }[], install: null as string | null };
 
@@ -30,5 +30,21 @@ describe("estimate stage", () => {
   it("initials skip the TEST prefix", () => {
     expect(initials("TEST Jon Soto")).toBe("JS");
     expect(initials(null)).toBe("?");
+  });
+});
+
+describe("bucket (Estimates tiles)", () => {
+  const base = { error: null, acceptedAt: null, invoices: [], install: null };
+  it("sorts each stage into its tile", () => {
+    expect(bucket({ ...base, status: "drafting" })).toBe("draft");
+    expect(bucket({ ...base, status: "ready_for_review" })).toBe("draft");
+    expect(bucket({ ...base, status: "failed" })).toBe("fix");
+    expect(bucket({ ...base, status: "sent" })).toBe("yes");
+    expect(bucket({ ...base, status: "sent", acceptedAt: "x" })).toBe("deposit");
+    expect(bucket({ ...base, status: "sent", acceptedAt: "x", invoices: [{ kind: "deposit", status: "sent" }] })).toBe("deposit");
+    expect(bucket({ ...base, status: "sent", acceptedAt: "x", invoices: [{ kind: "deposit", status: "paid" }] })).toBe("install");
+    expect(bucket({ ...base, status: "sent", acceptedAt: "x", invoices: [{ kind: "deposit", status: "paid" }], install: "confirmed" })).toBe("install");
+    expect(bucket({ ...base, status: "sent", acceptedAt: "x", invoices: [{ kind: "deposit", status: "paid" }, { kind: "balance", status: "paid" }], install: "done" })).toBe("done");
+    expect(bucket({ ...base, status: "sent", error: "dry run: not sent" })).toBe("other");
   });
 });

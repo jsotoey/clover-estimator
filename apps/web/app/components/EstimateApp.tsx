@@ -1,6 +1,6 @@
 "use client";
 import { cloverHealth } from "@/lib/cloverHealth";
-import ResumeBar, { rememberCurrent } from "./ResumeBar";
+import { rememberCurrent } from "./ResumeBar";
 import { useEffect, useRef, useState } from "react";
 import type { Estimate, PricingResult } from "@ce/core";
 import { CLOVER_LIMITS } from "@ce/core";
@@ -255,9 +255,8 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
     return (
       <Shell>
         <TopBar title="Estimates" business={<StoreSwitcher name={businessName} admin={admin} />} />
-        <ResumeBar store={businessName} />
         <div className="flex-1 overflow-y-auto"><EstimateList items={recent} onOpen={openEstimate} /></div>
-        <BottomNav active="list" onNew={startOver} onList={showList} />
+        <BottomNav active="list" onNew={startOver} onList={showList} store={businessName} />
       </Shell>
     );
 
@@ -275,7 +274,6 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
       <TopBar title={title} business={<StoreSwitcher name={businessName} admin={admin} />}
         onBack={hasStatus || review ? () => (hasStatus ? showList() : startOver()) : undefined}
         right={!hasStatus && !review ? <ConnectionPill state={clover} /> : undefined} />
-      {!estimateId && <ResumeBar store={businessName} />}
 
       <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-[18px]">
         {hasStatus ? (
@@ -382,7 +380,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
           </div>
         </div>
       )}
-      <BottomNav active={hasStatus ? "list" : "new"} onNew={startOver} onList={showList} />
+      <BottomNav active={hasStatus ? "list" : "new"} onNew={startOver} onList={showList} store={estimateId ? undefined : businessName} />
     </Shell>
   );
 }
