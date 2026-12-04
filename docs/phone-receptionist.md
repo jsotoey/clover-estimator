@@ -1,0 +1,91 @@
+# Phone receptionist (Retell) for Leal Glass & Mirror
+
+Callers talk to an AI receptionist (Retell). It checks our open times and books the free measure through
+two endpoints in our app. The visit lands in the same list as the booking page, the bot puts it on the
+Clover calendar, and Clover emails the customer.
+
+## One-time setup
+
+1. **Make a secret key** (on the Mac mini, in Terminal): `openssl rand -hex 24`
+   Keep it in your password manager. Never paste it into a chat.
+2. **Railway** → service `web` → Variables → add `AGENT_API_KEY` = that key. Railway redeploys by itself.
+3. **Retell** (retellai.com, free credits to start) → Create agent → "Single prompt".
+   - Paste the prompt below. Voice: a warm, natural US voice. Language: English (add Spanish later).
+   - Add the two **Custom functions** below. In each, add a header `x-agent-key` with the same key.
+   - Test with "Test call" in the browser first. Then buy a number ($2/mo) and call it.
+4. **Pilot on missed calls only**: on Leal's phone carrier, set *conditional* (no-answer) forwarding to the
+   Retell number. Their phone rings first; the AI only answers what they miss.
+
+## Custom function 1: check_availability
+
+- URL: `https://web-production-9c73aa3b.up.railway.app/api/agent/leal-glass/availability`
+- Method: POST · Header: `x-agent-key: <the key>`
+- Description: Get open times for a free in-home measure and estimate, and the project types we do.
+- Parameters (JSON schema):
+```json
+{
+  "type": "object",
+  "properties": {
+    "date": { "type": "string", "description": "Optional. Earliest day the caller wants, as YYYY-MM-DD." },
+    "part_of_day": { "type": "string", "enum": ["morning", "afternoon"], "description": "Optional." }
+  }
+}
+```
+
+## Custom function 2: book_visit
+
+- URL: `https://web-production-9c73aa3b.up.railway.app/api/agent/leal-glass/book`
+- Method: POST · Header: `x-agent-key: <the key>`
+- Description: Book the free measure and estimate once the caller has picked a time and given their details.
+- Parameters (JSON schema):
+```json
+{
+  "type": "object",
+  "required": ["first_name", "last_name", "email", "street", "city", "zip", "project_type", "details", "start"],
+  "properties": {
+    "first_name": { "type": "string" },
+    "last_name": { "type": "string" },
+    "phone": { "type": "string", "description": "10 digits. Leave empty to use the number they're calling from." },
+    "email": { "type": "string", "description": "Spelled back and confirmed with the caller." },
+    "street": { "type": "string" },
+    "unit": { "type": "string" },
+    "city": { "type": "string" },
+    "zip": { "type": "string", "description": "5 digits" },
+    "project_type": { "type": "string", "description": "One of the project_types from check_availability." },
+    "details": { "type": "string", "description": "What they need, in their words: rough size, room, anything special." },
+    "start": { "type": "string", "description": "The exact 'start' value of the chosen time from check_availability." }
+  }
+}
+```
+
+## Prompt
+
+```
+You are the receptionist for Leal Glass & Mirror, a glass and mirror company in New Jersey. You answer
+the phone, help people book a FREE in-home measure and estimate, and take messages. Be warm, brief and
+natural. One question at a time. Never mention you are an AI unless asked; if asked, say you're the
+virtual receptionist.
+
+What we do: shower doors and enclosures, mirrors, windows and glass repair, table tops and shelves,
+glass railings, and other custom glass.
+
+Booking a free measure:
+1. Ask what the project is and a little about it (room, rough size, anything broken or urgent).
+2. Call check_availability (pass a date or part_of_day if they gave one). Offer two or three times in
+   plain words, like "Thursday the 10th at 8 in the morning, or 9:15." Never invent times.
+3. Get: first and last name, the job address (street, unit if any, city, ZIP), and email. Spell the
+   email back letter by letter and confirm it. Phone: ask "Is the number you're calling from the best
+   one?" If yes, leave phone empty.
+4. Read it all back once, then call book_visit with the exact "start" value of the time they chose.
+5. If booked is true, read tell_caller to them. If booked is false, explain the problem simply and fix it
+   (for example offer another time if it was just taken).
+
+Rules:
+- Never quote prices or promise dates for the work itself. Say the estimator gives an exact price at the
+  free visit.
+- Visits are mornings only; if nothing fits, offer to take a message for a callback.
+- Emergencies (broken glass, someone hurt): tell them to stay away from the glass and, if anyone is
+  hurt, call 911. Then take a message marked urgent.
+- If they want a person, take their name, number and reason, and say someone will call them back today.
+- Spanish callers: switch to Spanish.
+```
