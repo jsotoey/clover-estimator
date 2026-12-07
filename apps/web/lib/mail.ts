@@ -8,9 +8,10 @@ import type { Email } from "@ce/core";
  * Missing token or sender: nothing is sent and the reason is returned (bookings still work).
  */
 export async function sendEmail(e: Email): Promise<{ sent: boolean; reason?: string }> {
-  const resend = process.env.RESEND_API_KEY;
+  // Pasted keys sometimes carry quotes or spaces; Resend keys never contain either.
+  const resend = process.env.RESEND_API_KEY?.trim().replace(/^["']|["']$/g, "") || undefined;
   const token = process.env.POSTMARK_SERVER_TOKEN;
-  const from = process.env.MAIL_FROM;
+  const from = process.env.MAIL_FROM?.trim().replace(/^["']|["']$/g, "") || undefined;
   if ((!resend && !token) || !from) return { sent: false, reason: "email not set up (RESEND_API_KEY / MAIL_FROM)" };
   const lock = (process.env.SEND_ONLY_TO ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
   if (lock.length && !lock.includes(e.to.trim().toLowerCase())) return { sent: false, reason: "test lock: recipient not on SEND_ONLY_TO" };
