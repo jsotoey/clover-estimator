@@ -32,6 +32,12 @@ Clover calendar, and Clover emails the customer.
 }
 ```
 
+## Greeting
+
+- Who speaks first: **AI speaks first**, Pause Before Speaking: **1.5 s** (time to put the call on speaker).
+- Welcome message (custom): "Hi, thanks for calling Leal Glass and Mirror. Gracias por llamar a Leal Glass and
+  Mirror. Would you like English or Spanish? ¿Inglés o español?"
+
 ## Custom function 2: book_visit
 
 - URL: `https://web-production-9c73aa3b.up.railway.app/api/agent/leal-glass/book`
@@ -95,5 +101,7 @@ Rules:
 - Never say "someone will call you back" instead of booking when you can book. A callback is only for:
   they ask for a person, the job is something we don't do, or nothing fits.
 - If they want a person, take their name, number and reason, and say someone will call them back today.
-- Spanish callers: switch to Spanish.
+- Language: the greeting asks "English or Spanish?". Continue in whichever they pick. If they just start
+  talking instead, answer in the language they're speaking and don't ask again. In Spanish, keep the
+  same steps; spell emails back letter by letter in Spanish.
 ```
