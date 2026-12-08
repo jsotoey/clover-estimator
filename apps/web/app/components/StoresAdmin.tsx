@@ -70,6 +70,7 @@ export default function StoresAdmin({ businessName }: { businessName: string }) 
                 className={`h-11 rounded-xl border text-sm font-semibold ${editing === s.id ? "border-brand bg-brand-soft text-brand-dark" : "border-edge bg-white"}`}>Settings</button>
             </div>
             {editing === s.id && <StoreSettings id={s.id} onSaved={load} />}
+            {editing === s.id && <StorePin id={s.id} name={s.name} />}
           </section>
         ))}
 
@@ -110,5 +111,34 @@ export default function StoresAdmin({ businessName }: { businessName: string }) 
       </div>
       <BottomNav active="clover" />
     </main>
+  );
+}
+
+/** Give a store its own PIN: it opens only that store (for the owner and their office). */
+function StorePin({ id, name }: { id: number; name: string }) {
+  const [pin, setPin] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await fetch("/api/stores/pin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, pin }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (r.ok) { setPin(""); setNote({ ok: true, text: `Saved. That PIN opens ${name} only.` }); }
+    else setNote({ ok: false, text: j.error ?? "Couldn't save the PIN." });
+  }
+  return (
+    <form onSubmit={save} className="flex flex-col gap-2 rounded-xl border border-edge bg-white p-3">
+      <label htmlFor={`pin-${id}`} className="text-[13px] font-semibold">Store PIN (for the owner and their office)</label>
+      <p className="text-[12px] text-muted">Opens only this store. They won't see other stores or these settings.</p>
+      <div className="flex gap-2">
+        <input id={`pin-${id}`} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+          inputMode="numeric" autoComplete="off" placeholder="4 to 8 digits"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-edge px-3 text-[15px] outline-none focus:ring-2 focus:ring-brand" />
+        <button disabled={busy || pin.length < 4} className="h-11 shrink-0 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Set PIN"}</button>
+      </div>
+      {note && <p className={`text-[13px] ${note.ok ? "text-brand" : "text-bad"}`}>{note.text}</p>}
+    </form>
   );
 }
