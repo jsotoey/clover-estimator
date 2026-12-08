@@ -1,9 +1,22 @@
-import { getSession } from "@/lib/session";
+import type { Metadata } from "next";
+import { getSession, listMerchants } from "@/lib/session";
+import { storeAppMetadata } from "@/lib/appName";
 import PinScreen from "./components/PinScreen";
 import { redirect } from "next/navigation";
 import TodayView from "./components/TodayView";
 
 export const dynamic = "force-dynamic";
+
+// "/?store=leal-glass" names the app for that store even before the PIN is entered,
+// so "Add to Home Screen" from a link we text out says the store's name.
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }): Promise<Metadata> {
+  const s = await getSession().catch(() => null);
+  if (s) return storeAppMetadata(s.merchant.name);
+  const slug = (await searchParams).store;
+  if (!slug) return storeAppMetadata(null);
+  const m = (await listMerchants().catch(() => [])).find((x) => x.slug === slug);
+  return storeAppMetadata(m?.name);
+}
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
