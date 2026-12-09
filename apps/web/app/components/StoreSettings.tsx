@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { SectionLabel, btnPrimary } from "./ui";
 
 type Settings = {
-  cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; installService: string; installTime: string;
+  name: string; cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; installService: string; installTime: string;
   suppliers: { name: string; leadDays: number }[]; crews: { name: string; skills: string[] }[];
 };
 const field = "h-11 w-full rounded-xl border border-edge bg-white px-3 text-[15px]";
@@ -39,6 +39,9 @@ export default function StoreSettings({ id, onSaved }: { id: number; onSaved?: (
 
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-3">
+      <label className="flex flex-col gap-1 text-sm font-semibold">Store name (shown in this app)
+        <input className={field} value={s.name} onChange={(e) => set("name", e.target.value)} />
+      </label>
       <label className="flex flex-col gap-1 text-sm font-semibold">Name at the top of its Clover dashboard
         <input className={field} value={s.cloverName} onChange={(e) => set("cloverName", e.target.value)} />
       </label>

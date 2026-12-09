@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { getSession, unauthorized } from "@/lib/session";
 
 type Settings = {
-  cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; installService: string; installTime: string;
+  name: string; cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; installService: string; installTime: string;
   suppliers: { name: string; leadDays: number }[]; crews: { name: string; skills: string[] }[];
 };
 
@@ -14,7 +14,7 @@ async function load(id: number): Promise<Settings | null> {
   const suppliers = (await db().query(`SELECT name, lead_days FROM suppliers WHERE merchant_id = $1 AND active ORDER BY name`, [id])).rows;
   const crews = (await db().query(`SELECT name, skills FROM crews WHERE merchant_id = $1 AND active ORDER BY id`, [id])).rows;
   return {
-    cloverName: m.clover_name || m.name, depositPercent: m.deposit_percent, depositNote: m.deposit_note ?? "",
+    name: m.name, cloverName: m.clover_name || m.name, depositPercent: m.deposit_percent, depositNote: m.deposit_note ?? "",
     leadDays: m.lead_days, bufferDays: m.buffer_days, bookInstalls: m.book_installs,
     installService: m.install_service, installTime: m.install_time,
     suppliers: suppliers.map((s) => ({ name: s.name, leadDays: s.lead_days })),
@@ -40,6 +40,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!s || s.role !== "admin") return unauthorized();
   const id = Number((await ctx.params).id);
   const b = (await req.json().catch(() => ({}))) as Partial<Settings>;
+  const name = String(b.name ?? "").trim();
+  if (b.name !== undefined && (name.length < 2 || name.length > 80)) return Response.json({ error: "Enter the store's name" }, { status: 400 });
   const note = String(b.depositNote ?? "").trim();
   if (note.length > 120) return Response.json({ error: "Keep the deposit message under 120 characters (Clover notes are short)." }, { status: 400 });
   const service = String(b.installService ?? "").trim().slice(0, 60) || "Installation";
@@ -50,10 +52,10 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     await client.query("BEGIN");
     const upd = await client.query(
       `UPDATE merchants SET clover_name = $2, deposit_percent = $3, deposit_note = $4, lead_days = $5, buffer_days = $6, book_installs = $7,
-         install_service = $8, install_time = $9
+         install_service = $8, install_time = $9, name = COALESCE($10, name)
        WHERE id = $1 AND active`,
       [id, String(b.cloverName ?? "").trim() || null, int(b.depositPercent, 0, 100, 50), note || null,
-       int(b.leadDays, 0, 120, 0), int(b.bufferDays, 0, 30, 2), !!b.bookInstalls, service, time]
+       int(b.leadDays, 0, 120, 0), int(b.bufferDays, 0, 30, 2), !!b.bookInstalls, service, time, name || null]
     );
     if (!upd.rowCount) { await client.query("ROLLBACK"); return Response.json({ error: "Store not found" }, { status: 404 }); }
     // Lists: keep the ones sent (by name), turn off the rest (installs keep pointing at old rows).
