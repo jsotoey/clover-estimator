@@ -2,6 +2,10 @@
 
 Things to build next, in rough priority order. Newest notes at the bottom of each item.
 
+## Bugs (Jon, Dec 9)
+- [ ] **Can't approve after "Change something" on the review screen.** After asking for a change (or opening the change bar and not changing anything), there's no way to tap Approve and send. The workaround is leaving the screen and coming back through "continue where you left off." Fix: the Approve button should come back on the review screen as soon as the updated estimate shows, and dismissing the change bar without a change should bring Approve back too.
+- [ ] **Store name at the top goes stale.** After renaming a store (Leal Glass & Mirror → Rosebud Studio Florist), an open estimate screen still shows the old name until the page reloads.
+
 ## Payments and follow-up
 - [ ] **Paid status on invoices.** Show "Paid ✓" (with date) on the deposit and balance cards once the customer pays in Clover. The worker can read status from Clover's Invoices list on the same check it already does for accepted estimates.
 - [ ] **Reminders to resend.** If a deposit invoice is still unpaid after N days (or close to the start date), remind the merchant in the app with a one-tap "Resend" and a ready message like "Quick reminder: we can't lock in your start date until the deposit is in." Same idea for estimates not yet accepted.
