@@ -334,9 +334,13 @@ async function refusedBefore(merchantId: number, tag: string): Promise<boolean> 
   try { saved = statSync(join(homedir(), ".clover-worker.env")).mtime; } catch { /* no settings file */ }
   const { rowCount } = await db().query(
     `SELECT 1 FROM events WHERE
-       (type = 'auto_login_refused' AND (detail->>'merchantId')::int = $1 AND detail->>'pw' = $2)
+       (type = 'auto_login_refused' AND (detail->>'merchantId')::int = $1 AND detail->>'pw' = $2
+        -- A timeout or missing form isn't proof the password is wrong: a person signing in since clears it.
+        AND (detail->>'why' = 'wrong_password' OR NOT EXISTS (
+          SELECT 1 FROM events d WHERE d.type = 'login_done' AND d.created_at > events.created_at)))
        OR ($3::timestamptz IS NOT NULL AND type = 'auto_login_page' AND created_at > $3::timestamptz
-           AND detail->>'why' IN ('timeout', 'wrong_password', 'no_form')
+           AND (detail->>'why' = 'wrong_password' OR (detail->>'why' IN ('timeout', 'no_form') AND NOT EXISTS (
+             SELECT 1 FROM events d WHERE d.type = 'login_done' AND d.created_at > events.created_at)))
            AND coalesce((detail->>'merchantId')::int, $1) = $1)
      LIMIT 1`,
     [merchantId, tag, saved]
