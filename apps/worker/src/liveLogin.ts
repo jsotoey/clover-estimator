@@ -344,6 +344,21 @@ async function refusedBefore(merchantId: number, tag: string): Promise<boolean> 
   return (rowCount ?? 0) > 0;
 }
 
+/**
+ * Clover asked for a text code (or a robot check) on the last try and nobody has signed in since.
+ * Every new try texts a fresh code to the owner's phone, so wait for a person instead.
+ */
+async function waitingOnPerson(merchantId: number): Promise<boolean> {
+  const { rowCount } = await db().query(
+    `SELECT 1 FROM events c WHERE c.type = 'auto_login_page' AND c.detail->>'why' IN ('code', 'robot_check')
+       AND coalesce((c.detail->>'merchantId')::int, $1) = $1
+       AND NOT EXISTS (SELECT 1 FROM events d WHERE d.type = 'login_done' AND d.created_at > c.created_at)
+     LIMIT 1`,
+    [merchantId]
+  ).catch(() => ({ rowCount: 1 })); // can't check: don't text another code
+  return (rowCount ?? 0) > 0;
+}
+
 /** Last try from the event log, so a restart doesn't allow an immediate second try. */
 async function lastAutoTry(merchantId: number): Promise<number | undefined> {
   const { rows } = await db().query<{ at: Date }>(
@@ -379,6 +394,8 @@ export async function autoSignin(): Promise<{ ok: true } | { ok: false; why: Aut
   // A refused password must never be retried: Clover locks the account after a few wrong tries.
   // It stays off until the saved password is changed (re-run the setup script).
   if (await refusedBefore(st.id, passwordTag(st.botLogin.password))) return { ok: false, why: "wrong_password" };
+  // A code or robot check means Clover wants a person: no more tries (and no more texted codes) until one signs in.
+  if (await waitingOnPerson(st.id)) return { ok: false, why: "code" };
   if (!autoAllowed(lastAuto.get(st.id) ?? (await lastAutoTry(st.id)))) return { ok: false, why: "too_soon" };
   lastAuto.set(st.id, Date.now());
   await logEvent(null, "auto_login_try", { merchantId: st.id, pw: passwordTag(st.botLogin.password) });
