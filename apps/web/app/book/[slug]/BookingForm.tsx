@@ -141,7 +141,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   const glass = theme === "glass";
   const style = (glass
     ? { "--accent": accent, "--color-paper": "#f5f8fb", "--color-line": "#e7ecf2", "--color-edge": "#d3dbe4", "--color-ink": "#080b10", "--color-muted": "#586372", "--font-display": '"Inter Variable", system-ui, sans-serif' }
-    : { "--accent": accent }) as React.CSSProperties;
+    : { "--accent": accent }) as unknown as React.CSSProperties;
   const input = "h-12 w-full rounded-xl border border-edge bg-white px-3.5 text-base outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_15%,transparent)]";
 
   const header = (
