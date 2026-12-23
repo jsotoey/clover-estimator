@@ -29,6 +29,7 @@ export interface BookingSettings {
   closedDates: string[];      // extra days off, "YYYY-MM-DD" (vacations, inventory day)
   holidays: boolean;          // skip the major US holidays (default on)
   googleCalendarId: string | null; // if set, visits go on this Google Calendar (not Clover)
+  theme: "default" | "glass"; // "glass" = the Leal Glass website look (Inter, ink + glass blue)
   mailFrom: string | null;    // sender for this store's emails, e.g. "Leal Glass & Mirror <bookings@lealglassco.com>"
 }
 
@@ -52,6 +53,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   closedDates: [],
   holidays: true,
   googleCalendarId: null,
+  theme: "default",
   mailFrom: null,
 };
 
@@ -87,6 +89,7 @@ export function bookingSettings(raw: unknown): BookingSettings {
     tagline: typeof r.tagline === "string" && r.tagline.trim() ? r.tagline.trim().slice(0, 80) : null,
     closedDates: Array.isArray(r.closedDates) ? r.closedDates.filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 200) : [],
     holidays: r.holidays !== false,
+    theme: r.theme === "glass" ? "glass" : "default",
     googleCalendarId: typeof r.googleCalendarId === "string" && r.googleCalendarId.trim() ? r.googleCalendarId.trim() : null,
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };
