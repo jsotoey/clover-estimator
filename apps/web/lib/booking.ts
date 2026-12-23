@@ -2,6 +2,7 @@ import { bookingSettings, type BookingSettings, type Busy } from "@ce/core";
 import type { Pool, PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { ensureMerchants } from "@/lib/session";
+import { busyBlocks } from "@/lib/gcal";
 
 export interface BookingStore { id: number; slug: string; name: string; settings: BookingSettings }
 
@@ -23,5 +24,13 @@ export async function busyTimes(merchantId: number, run: Pool | PoolClient = db(
      WHERE merchant_id = $1 AND status <> 'cancelled' AND starts_at > now() - interval '1 day' AND starts_at < now() + interval '90 days'
        AND ($2::uuid IS NULL OR id <> $2::uuid)`,
     [merchantId, exceptId]);
-  return rows.map((r) => ({ start: new Date(r.starts_at).getTime(), minutes: r.minutes, bufferMinutes: r.buffer_minutes }));
+  const out: Busy[] = rows.map((r) => ({ start: new Date(r.starts_at).getTime(), minutes: r.minutes, bufferMinutes: r.buffer_minutes }));
+  // Events added by hand on the store's Google Calendar also block those times.
+  const cal = await run.query<{ id: string | null }>(`SELECT booking->>'googleCalendarId' AS id FROM merchants WHERE id = $1`, [merchantId]);
+  if (cal.rows[0]?.id) {
+    try {
+      for (const b of await busyBlocks(cal.rows[0].id)) out.push({ start: b.start, minutes: Math.max(1, Math.round((b.end - b.start) / 60_000)), bufferMinutes: 0 });
+    } catch (e) { console.error("google busy times failed", e); }
+  }
+  return out;
 }
