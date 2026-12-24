@@ -1,5 +1,5 @@
 "use client";
-import { formatCents, type Estimate, type PricingResult } from "@ce/core";
+import { formatCents, splitInvoices, type Estimate, type PricingResult } from "@ce/core";
 import { SectionLabel, Tag, card, fmtDay } from "./ui";
 
 const fmtLong = (d: string) =>
@@ -19,6 +19,8 @@ export default function ReviewCard({ estimate, computed, photos, businessName, t
   const c = estimate.customer;
   const sameDay = estimate.service_date === estimate.completion_date;
   const taxPct = `${+(taxRate * 100).toFixed(3)}%`;
+  // The deposit shown is what the deposit invoice will actually bill (each invoice is taxed on its own).
+  const depositBilledCents = splitInvoices(computed.subtotalCents, taxRate, estimate.taxable, estimate.deposit_percent).deposit?.totalCents ?? 0;
   const to = [estimate.delivery !== "sms" && c.email, estimate.delivery !== "email" && c.phone].filter(Boolean).join(" and ");
 
   return (
@@ -52,9 +54,9 @@ export default function ReviewCard({ estimate, computed, photos, businessName, t
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col gap-1 rounded-xl bg-paper px-3 py-2.5">
           <SectionLabel>Payment</SectionLabel>
-          {computed.depositCents > 0 ? (
+          {depositBilledCents > 0 ? (
             <>
-              <span className="text-sm font-semibold">{estimate.deposit_percent}% deposit · {formatCents(computed.depositCents)}</span>
+              <span className="text-sm font-semibold">{estimate.deposit_percent}% deposit · {formatCents(depositBilledCents)}</span>
               <span className="text-xs text-muted">Due {fmtDay(estimate.deposit_due_date)} · rest on completion</span>
             </>
           ) : <span className="text-sm font-semibold">Full, on completion</span>}

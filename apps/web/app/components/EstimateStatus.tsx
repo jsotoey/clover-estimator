@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { SectionLabel, card, heroCard, Progress, btnPrimary, btnSecondary, btnDanger, money, fmtWhen, fmtDay } from "./ui";
 import { stage } from "@/lib/stage";
+import { nextOpenInvoice, canSend, isLocked } from "@/lib/invoiceFlow";
 
 export interface InvoiceInfo { kind: "deposit" | "balance"; status: string; totalCents: number; payLink: string | null; error: string | null; updatedAt?: string; paidAt?: string | null }
 export interface InstallInfo { date: string; earliest: string; status: string; materials: string; error: string | null; crew: string | null }
@@ -308,10 +309,10 @@ export function StatusBody({ id, data }: { id: string; data: StatusData }) {
   return null;
 }
 
-/** The invoice the merchant would act on next: deposit first, then balance. */
+/** The invoice the merchant would act on next: deposit first, then balance, never skipping an open one. */
 export function nextInvoice(data: StatusData): InvoiceInfo | null {
   if (data.status !== "sent" || isDry(data)) return null;
-  return (data.invoices ?? []).find((i) => i.status === "waiting" || i.status === "failed") ?? null;
+  return nextOpenInvoice(data.invoices ?? []);
 }
 
 /** Bottom bar for an approved estimate: Try again, or the next invoice's Paid in person / Send. */
@@ -341,15 +342,16 @@ export function StatusActions({ id, data, onRetry }: { id: string; data: StatusD
     setMsg(r.ok ? (action === "send" ? "On its way…" : "Marked paid.") : j.error ?? "That didn't work. Try again.");
     if (r.ok) changed();
   }
-  const sendLabel = inv.status === "failed" ? "Try again" : inv.kind === "deposit" ? "Send deposit" : "Send balance";
+  const sendLabel = inv.status === "failed" ? "Try again" : inv.status === "sent" ? "Invoice sent" : inv.kind === "deposit" ? "Send deposit" : "Send balance";
   // Money moves only after the customer says yes: in Clover's email, or marked here by the shop.
-  const locked = inv.kind === "deposit" && !data.acceptedAt && inv.status !== "failed";
+  const locked = isLocked(inv, !!data.acceptedAt);
+  const sendOff = busy || locked || !canSend(inv);
   return (
     <div className="flex flex-col gap-2">
       {locked && <p className="text-center text-[13px] text-muted">Unlocks when the customer accepts the estimate.</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <button disabled={busy || locked} onClick={() => act("in_person")} className={`${btnSecondary} disabled:opacity-40`}>{inv.kind === "deposit" ? "Deposit paid" : "Balance paid"}</button>
-        <button disabled={busy || locked} onClick={() => act("send")} className={`${btnPrimary} disabled:opacity-40`}>{busy ? "Working…" : sendLabel}</button>
+        <button disabled={sendOff} onClick={() => act("send")} className={`${btnPrimary} disabled:opacity-40`}>{busy ? "Working…" : sendLabel}</button>
       </div>
       {locked && <button disabled={busy} onClick={markAccepted} className="text-center text-sm font-semibold text-brand underline">They said yes in person? Mark accepted</button>}
       {msg && <p className="text-center text-[13px] text-muted">{msg}</p>}
