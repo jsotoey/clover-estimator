@@ -75,3 +75,39 @@ export async function busyBlocks(calendarId: string): Promise<{ start: number; e
   const j = (await r.json().catch(() => ({}))) as { calendars?: Record<string, { busy?: { start: string; end: string }[] }> };
   return (j.calendars?.[calendarId]?.busy ?? []).map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) }));
 }
+
+export type CalRole = "reader" | "writer";
+export interface CalShare { email: string; role: CalRole }
+
+/** Body for one calendar-sharing rule. Pure, so it can be tested. */
+export function aclBody(s: CalShare) {
+  return { role: s.role, scope: { type: "user", value: s.email.trim().toLowerCase() } };
+}
+
+async function gfetch(k: Key, path: string, body: unknown, what: string): Promise<{ id?: string }> {
+  const r = await fetch(`https://www.googleapis.com/calendar/v3${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${await accessToken(k)}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+  if (!r.ok) throw new Error(`Google Calendar (${what}) ${r.status}: ${j.error?.message ?? "error"}`);
+  return j;
+}
+
+/** Make a calendar the service account owns (so no one's workspace rules get in the way). Returns its id. */
+export async function createVisitCalendar(summary: string, timeZone: string): Promise<string> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const j = await gfetch(k, "/calendars", { summary, timeZone }, "create");
+  if (!j.id) throw new Error("Google Calendar did not return a calendar id");
+  return j.id;
+}
+
+/** Share the calendar with a person. No notification email goes out (a service account can't send one). */
+export async function shareCalendar(calendarId: string, s: CalShare): Promise<void> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  await gfetch(k, `/calendars/${encodeURIComponent(calendarId)}/acl?sendNotifications=false`, aclBody(s), "share");
+}
