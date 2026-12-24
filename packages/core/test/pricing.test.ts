@@ -96,3 +96,17 @@ describe("splitInvoices", () => {
     expect(s.balance.totalCents).toBe(10663);
   });
 });
+
+describe("splitInvoices vs the review card (the one-cent case)", () => {
+  it("$100 taxable at 6.625%, 50% deposit: each invoice is $53.31, and that is what the review card must show", () => {
+    const s = splitInvoices(10000, 0.06625, true, 50);
+    expect(s.deposit?.totalCents).toBe(5331);
+    expect(s.balance.totalCents).toBe(5331);
+    // The estimate-level math rounds the deposit once on the total ($53.32); invoices are taxed one by one.
+    const e = priceEstimate({ lineItems: [{ description: "x", price: 100 }], taxable: true, taxRate: 0.06625, paymentProgram: "none", depositPercent: 50 });
+    expect(e.totalCents).toBe(10663);
+    expect(e.depositCents).toBe(5332);
+    // Known, documented: Clover taxes each invoice separately, so the two can total a cent less than the estimate.
+    expect((s.deposit?.totalCents ?? 0) + s.balance.totalCents).toBe(e.totalCents - 1);
+  });
+});
