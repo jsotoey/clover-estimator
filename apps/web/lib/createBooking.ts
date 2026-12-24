@@ -1,5 +1,5 @@
 import { checkBookingRequest, customerConfirmation, visitNote, fitsHours, isOpen, visitLength, shopNotice, zonedClock, zonedDate, type BookingRequest } from "@ce/core";
-import { sendEmail } from "@/lib/mail";
+import { sendEmail, senderFor } from "@/lib/mail";
 import { addVisit, googleConfigured } from "@/lib/gcal";
 import { db } from "@/lib/db";
 import { busyTimes, type bookingStore } from "@/lib/booking";
@@ -50,8 +50,9 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
           title: `Free measure: ${b.firstName} ${b.lastName}`.trim(),
           description: visitNote(b, opts.photos?.length ?? 0) + `\nEmail: ${b.email}`,
           location: `${b.street}${b.unit ? ` ${b.unit}` : ""}, ${b.city} ${b.zip}`,
-          start: b.start, minutes: visitLength(store.settings), timeZone: store.settings.timeZone,
+          start: b.start, minutes: store.settings.minutes, timeZone: store.settings.timeZone, bookingId: id,
         });
+        await db().query(`UPDATE bookings SET gcal_event_id = $2 WHERE id = $1`, [id, gid]).catch(() => {});
         await db().query(`INSERT INTO events (type, detail) VALUES ('gcal_added', $1)`, [JSON.stringify({ booking: id, event: gid })]).catch(() => {});
       } catch (e) {
         console.error("google calendar failed", e);
@@ -60,9 +61,9 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
     }
     // Confirmation now (for Clover stores the calendar entry follows from the worker). Failures don't undo the booking.
     const results = await Promise.all([
-      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b }), store.settings.mailFrom),
+      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b }), senderFor(store.name, store.settings.mailFrom)),
       ...[shopNotice({ storeName: store.name, s: store.settings, b, photos: opts.photos?.length ?? 0, appUrl: `${opts.appOrigin ?? ""}/visits` })]
-        .filter((e) => e !== null).map((e) => sendEmail(e!, store.settings.mailFrom)),
+        .filter((e) => e !== null).map((e) => sendEmail(e!, senderFor(store.name, store.settings.mailFrom))),
     ]);
     await db().query(`INSERT INTO events (type, detail) VALUES ('booking_emails', $1)`,
       [JSON.stringify({ booking: id, customer: results[0], shop: results[1] ?? null })]).catch(() => {});

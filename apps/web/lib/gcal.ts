@@ -39,7 +39,7 @@ async function accessToken(k: Key): Promise<string> {
 
 export const googleConfigured = () => key() !== null;
 
-export interface VisitEvent { title: string; description: string; location: string; start: string; minutes: number; timeZone: string }
+export interface VisitEvent { title: string; description: string; location: string; start: string; minutes: number; timeZone: string; bookingId?: string }
 
 /** Put a visit on the calendar. Returns the Google event id. */
 export async function addVisit(calendarId: string, v: VisitEvent): Promise<string> {
@@ -53,6 +53,7 @@ export async function addVisit(calendarId: string, v: VisitEvent): Promise<strin
       summary: v.title, description: v.description, location: v.location,
       start: { dateTime: new Date(v.start).toISOString(), timeZone: v.timeZone },
       end: { dateTime: end, timeZone: v.timeZone },
+      ...(v.bookingId ? { extendedProperties: { private: { bookingId: v.bookingId } } } : {}),
     }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -110,4 +111,49 @@ export async function shareCalendar(calendarId: string, s: CalShare): Promise<vo
   const k = key();
   if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
   await gfetch(k, `/calendars/${encodeURIComponent(calendarId)}/acl?sendNotifications=false`, aclBody(s), "share");
+}
+
+// --- two-way sync: read what the office changed on the calendar ------------------------------------------
+
+export interface CalEvent {
+  id: string; status?: string; summary?: string;
+  start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+/**
+ * Events changed since `syncToken` (everything, if null). Cancelled events come back too, flagged status "cancelled".
+ * Returns the token for next time. A token Google no longer accepts (410) starts over from a full list.
+ */
+export async function changedEvents(calendarId: string, syncToken: string | null): Promise<{ events: CalEvent[]; nextSyncToken: string | null; full: boolean }> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const events: CalEvent[] = [];
+  let pageToken: string | undefined;
+  let token = syncToken;
+  for (let guard = 0; guard < 20; guard++) {
+    const q = new URLSearchParams({ showDeleted: "true", singleEvents: "true", maxResults: "250" });
+    if (token) q.set("syncToken", token);
+    if (pageToken) q.set("pageToken", pageToken);
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${q}`, {
+      headers: { authorization: `Bearer ${await accessToken(k)}` }, signal: AbortSignal.timeout(15_000),
+    });
+    if (r.status === 410 && token) { token = null; pageToken = undefined; events.length = 0; continue; }
+    const j = (await r.json().catch(() => ({}))) as { items?: CalEvent[]; nextPageToken?: string; nextSyncToken?: string; error?: { message?: string } };
+    if (!r.ok) throw new Error(`Google Calendar (changes) ${r.status}: ${j.error?.message ?? "error"}`);
+    events.push(...(j.items ?? []));
+    if (j.nextPageToken) { pageToken = j.nextPageToken; continue; }
+    return { events, nextSyncToken: j.nextSyncToken ?? null, full: !syncToken || token === null };
+  }
+  throw new Error("Google Calendar (changes): too many pages");
+}
+
+/** Ask Google to call `address` whenever this calendar changes. Channels last up to about a week, so they are renewed. */
+export async function watchCalendar(calendarId: string, o: { channelId: string; token: string; address: string }): Promise<{ expires: Date }> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const j = (await gfetch(k, `/calendars/${encodeURIComponent(calendarId)}/events/watch`,
+    { id: o.channelId, type: "web_hook", address: o.address, token: o.token }, "watch")) as { expiration?: string };
+  const exp = Number(j.expiration);
+  return { expires: new Date(Number.isFinite(exp) && exp > 0 ? exp : Date.now() + 6 * 864e5) };
 }

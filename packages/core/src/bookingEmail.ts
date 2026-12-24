@@ -25,14 +25,14 @@ export function fullAddress(b: Pick<BookingRequest, "street" | "unit" | "city" |
 }
 
 /** A calendar file (.ics) so the customer can add the visit with one tap. */
-export function visitIcs(o: { id: string; startIso: string; minutes: number; storeName: string; address: string; phone: string | null; now?: number }): string {
+export function visitIcs(o: { id: string; startIso: string; minutes: number; storeName: string; address: string; phone: string | null; now?: number; sequence?: number; cancel?: boolean }): string {
   const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const start = Date.parse(o.startIso);
   const fold = (line: string) => line.match(/.{1,73}/g)!.join("\r\n "); // RFC 5545 line folding
   const text = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   return [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fixro//Booking//EN", "METHOD:PUBLISH", "BEGIN:VEVENT",
-    `UID:${o.id}@fixro`, `DTSTAMP:${stamp(o.now ?? Date.now())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(start + o.minutes * 60_000)}`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fixro//Booking//EN", `METHOD:${o.cancel ? "CANCEL" : "PUBLISH"}`, "BEGIN:VEVENT",
+    `UID:${o.id}@fixro`, `SEQUENCE:${o.sequence ?? 0}`, ...(o.cancel ? ["STATUS:CANCELLED"] : []), `DTSTAMP:${stamp(o.now ?? Date.now())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(start + o.minutes * 60_000)}`,
     fold(`SUMMARY:${text(`${o.storeName} visit (free measure)`)}`),
     fold(`LOCATION:${text(o.address)}`),
     fold(`DESCRIPTION:${text(`${o.storeName} is coming to measure.${o.phone ? ` Need to change it? Call or text ${o.phone}.` : ""}`)}`),
@@ -51,8 +51,10 @@ function layout(title: string, body: string, footer: string): string {
 const row = (k: string, v: string) =>
   `<tr><td style="padding:6px 12px 6px 0;color:#5C665F;font-size:14px;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;font-size:15px;font-weight:600">${v}</td></tr>`;
 
-export function customerConfirmation(o: { id: string; storeName: string; s: BookingSettings; b: BookingRequest; now?: number }): Email {
+/** variant "moved": the shop changed the time after booking, so the same email says so and the calendar file updates the old entry. */
+export function customerConfirmation(o: { id: string; storeName: string; s: BookingSettings; b: BookingRequest; now?: number; variant?: "booked" | "moved"; sequence?: number }): Email {
   const { s, b } = o;
+  const moved = o.variant === "moved";
   const day = longDate(b.start, s.timeZone);
   const time = zonedClock(Date.parse(b.start), s.timeZone);
   const addr = fullAddress(b);
@@ -63,8 +65,8 @@ export function customerConfirmation(o: { id: string; storeName: string; s: Book
     `<a href="${esc(href)}" style="display:inline-block;margin:0 6px 8px 0;padding:10px 14px;border:1px solid #CFCBC0;border-radius:10px;color:#16201B;text-decoration:none;font-size:14px;font-weight:600">${label}</a>`;
   const text = [
     `Hi ${b.firstName.trim()},`, "",
-    `You're booked for a free measure with ${o.storeName}.`, "",
-    `When: ${day} at ${time} (about ${s.minutes} minutes)`,
+    moved ? `Your free measure with ${o.storeName} has a new time.` : `You're booked for a free measure with ${o.storeName}.`, "",
+    `${moved ? "New time" : "When"}: ${day} at ${time} (about ${s.minutes} minutes)`,
     `Where: ${addr}`,
     `Project: ${b.projectType}`, "",
     `We'll measure, go over options with you, and send you a written estimate after the visit. No cost and no deposit.`, "",
@@ -72,9 +74,9 @@ export function customerConfirmation(o: { id: string; storeName: string; s: Book
     `Add it to your calendar:`, `Google: ${links.google}`, `Outlook: ${links.outlook}`, `Apple: open the visit.ics file attached`, "",
     `${o.storeName}`,
   ].join("\n");
-  const html = layout(`You're booked, ${b.firstName.trim()}`,
-    `<p style="margin:0 0 16px;font-size:15px">Free measure with <b>${esc(o.storeName)}</b>.</p>
-<table style="border-collapse:collapse;margin:0 0 16px">${row("When", `${esc(day)} at ${esc(time)}`)}${row("Where", esc(addr))}${row("Project", esc(b.projectType))}</table>
+  const html = layout(moved ? `Your visit moved, ${b.firstName.trim()}` : `You're booked, ${b.firstName.trim()}`,
+    `<p style="margin:0 0 16px;font-size:15px">${moved ? "New time for your free measure with" : "Free measure with"} <b>${esc(o.storeName)}</b>.</p>
+<table style="border-collapse:collapse;margin:0 0 16px">${row(moved ? "New time" : "When", `${esc(day)} at ${esc(time)}`)}${row("Where", esc(addr))}${row("Project", esc(b.projectType))}</table>
 <p style="margin:0 0 12px;font-size:15px;line-height:1.5">We'll measure, go over options with you, and send you a written estimate after the visit. No cost and no deposit.</p>
 <p style="margin:0 0 8px;font-size:14px;font-weight:700">Add it to your calendar</p>
 <div style="margin:0 0 16px">${calBtn(links.google, "Google Calendar")}${calBtn(links.outlook, "Outlook")}<span style="display:inline-block;font-size:13px;color:#5C665F">Apple: open the attached visit.ics</span></div>
@@ -82,11 +84,11 @@ export function customerConfirmation(o: { id: string; storeName: string; s: Book
     `${esc(o.storeName)} · The calendar file attached adds this visit to your phone.`);
   return {
     to: b.email.trim(), replyTo: s.notifyEmail ?? undefined,
-    subject: `You're booked: ${day.replace(/^\w+, /, "")} at ${time} with ${o.storeName}`,
+    subject: moved ? `Your visit moved: ${day.replace(/^\w+, /, "")} at ${time} with ${o.storeName}` : `You're booked: ${day.replace(/^\w+, /, "")} at ${time} with ${o.storeName}`,
     text, html,
     attachments: [{
       Name: "visit.ics", ContentType: "text/calendar; charset=utf-8; method=PUBLISH",
-      Content: base64(visitIcs({ id: o.id, startIso: b.start, minutes: s.minutes, storeName: o.storeName, address: addr, phone: s.phone, now: o.now })),
+      Content: base64(visitIcs({ id: o.id, startIso: b.start, minutes: s.minutes, storeName: o.storeName, address: addr, phone: s.phone, now: o.now, sequence: o.sequence })),
     }],
   };
 }
@@ -108,8 +110,28 @@ export function shopNotice(o: { storeName: string; s: BookingSettings; b: Bookin
     `<table style="border-collapse:collapse;margin:0 0 16px">${row("Customer", esc(who))}${row("Phone", `<a href="tel:${b.phone.replace(/\D/g, "")}" style="color:#1F6B45">${esc(b.phone)}</a>`)}${row("Email", esc(b.email))}${row("Address", `<a href="https://maps.google.com/?q=${encodeURIComponent(addr)}" style="color:#1F6B45">${esc(addr)}</a>`)}${row("Project", esc(b.projectType))}</table>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;background:#F6F5F1;border-radius:12px;padding:12px">${nl2br(b.details.trim())}</p>
 <p style="margin:0"><a href="${esc(o.appUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Open in the app${o.photos ? ` (${o.photos} photo${o.photos > 1 ? "s" : ""})` : ""}</a></p>`,
-    `Booked on your online booking page. It's added to the Clover calendar automatically.`);
+    `Booked on your online booking page. It's on your booking calendar automatically.`);
   return { to: s.notifyEmail, replyTo: b.email.trim(), subject: `New visit: ${who}, ${day.replace(/^\w+, /, "")} at ${time}`, text, html };
+}
+
+/** The shop took the visit off the calendar: tell the customer, and let their calendar drop it (METHOD:CANCEL). */
+export function customerCancelled(o: { id: string; storeName: string; s: BookingSettings; firstName: string; email: string; startIso: string; address: string; bookUrl?: string; now?: number; sequence?: number }): Email {
+  const { s } = o;
+  const day = longDate(o.startIso, s.timeZone);
+  const time = zonedClock(Date.parse(o.startIso), s.timeZone);
+  const again = o.bookUrl ? `To pick a new time: ${o.bookUrl}` : "";
+  const reach = s.phone ? `Questions? Call or text ${s.phone}.` : "Questions? Just reply to this email.";
+  const text = [`Hi ${o.firstName.trim()},`, "", `Your free measure with ${o.storeName} on ${day} at ${time} has been cancelled.`, "", again, reach, "", o.storeName].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+  const html = layout(`Visit cancelled, ${o.firstName.trim()}`,
+    `<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Your free measure with <b>${esc(o.storeName)}</b> on <b>${esc(day)} at ${esc(time)}</b> has been cancelled.</p>
+${o.bookUrl ? `<p style="margin:0 0 16px"><a href="${esc(o.bookUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Pick a new time</a></p>` : ""}
+<p style="margin:0;font-size:15px">${s.phone ? `Questions? Call or text <a href="tel:${s.phone.replace(/\D/g, "")}" style="color:#1F6B45;font-weight:600">${esc(s.phone)}</a>.` : "Questions? Just reply to this email."}</p>`,
+    esc(o.storeName));
+  return {
+    to: o.email.trim(), replyTo: s.notifyEmail ?? undefined, subject: `Visit cancelled: ${day.replace(/^\w+, /, "")} at ${time} with ${o.storeName}`, text, html,
+    attachments: [{ Name: "visit.ics", ContentType: "text/calendar; charset=utf-8; method=CANCEL",
+      Content: base64(visitIcs({ id: o.id, startIso: o.startIso, minutes: s.minutes, storeName: o.storeName, address: o.address, phone: s.phone, now: o.now, sequence: o.sequence, cancel: true })) }],
+  };
 }
 
 /** One-tap "add to calendar" links for the confirmation screen and email (Apple uses the .ics file). */

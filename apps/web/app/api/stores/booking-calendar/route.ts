@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { getSession, unauthorized } from "@/lib/session";
 import { bookingSettings, cleanShares } from "@ce/core";
+import { ensureWatch, syncStore } from "@/lib/calSync";
+import { publicOrigin } from "@/lib/origin";
 import { createVisitCalendar, shareCalendar, googleConfigured, type CalShare } from "@/lib/gcal";
 
 /**
@@ -29,7 +31,11 @@ export async function POST(req: Request) {
         `UPDATE merchants SET booking = COALESCE(booking, '{}'::jsonb) || jsonb_build_object('googleCalendarId', $2::text) WHERE id = $1`, [id, cal]);
     }
     for (const sh of shares) await shareCalendar(cal, sh);
-    return Response.json({ ok: true, created, calendarId: cal, shared: shares.map((x) => x.email) });
+    // Start listening for the office's edits (and pick up any that already happened).
+    const origin = publicOrigin(req);
+    const watch = await ensureWatch(id, cal, origin).catch((e) => `failed: ${e instanceof Error ? e.message : e}`);
+    const sync = await syncStore(id, origin).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    return Response.json({ ok: true, created, calendarId: cal, shared: shares.map((x) => x.email), watch, sync });
   } catch (e) {
     console.error("booking calendar setup failed", e);
     return Response.json({ error: e instanceof Error ? e.message : "Could not set up the calendar." }, { status: 502 });

@@ -135,3 +135,28 @@ describe("calendar shares", () => {
     expect(bookingSettings({ calendarShares: "x" }).calendarShares).toEqual([]);
   });
 });
+
+import { customerCancelled, customerConfirmation, shopNotice, visitIcs } from "../src/bookingEmail";
+
+describe("emails after the shop changes a visit", () => {
+  const s = bookingSettings({ enabled: true, phone: "(908) 527-8860", notifyEmail: "shop@example.com" });
+  const b = { firstName: "Ana", lastName: "Lopez", email: "ana@example.com", phone: "(908) 555-0123", street: "1 Main St", city: "Union", zip: "07083", projectType: "Mirror", details: "x", start: "2026-12-26T14:15:00Z" };
+  it("says the visit moved", () => {
+    const e = customerConfirmation({ id: "abc", storeName: "Leal", s, b, variant: "moved", sequence: 7 });
+    expect(e.subject).toMatch(/^Your visit moved/);
+    expect(e.text).toMatch(/new time/i);
+    expect(atob(e.attachments![0].Content)).toContain("SEQUENCE:7");
+  });
+  it("keeps the normal confirmation unchanged", () => expect(customerConfirmation({ id: "abc", storeName: "Leal", s, b }).subject).toMatch(/^You're booked/));
+  it("cancels the calendar entry too", () => {
+    const e = customerCancelled({ id: "abc", storeName: "Leal", s, firstName: "Ana", email: "ana@example.com", startIso: b.start, address: "1 Main St", bookUrl: "https://x.test/book/leal", sequence: 3 });
+    expect(e.subject).toMatch(/^Visit cancelled/);
+    expect(e.html).toContain("https://x.test/book/leal");
+    const ics = atob(e.attachments![0].Content);
+    expect(ics).toContain("METHOD:CANCEL");
+    expect(ics).toContain("STATUS:CANCELLED");
+  });
+  it("no longer says the visit goes on a Clover calendar", () =>
+    expect(shopNotice({ storeName: "Leal", s, b, photos: 0, appUrl: "https://x.test/visits" })!.html).not.toMatch(/Clover/));
+  it("plain ics is a normal publish", () => expect(visitIcs({ id: "a", startIso: b.start, minutes: 30, storeName: "L", address: "x", phone: null })).toContain("METHOD:PUBLISH"));
+});

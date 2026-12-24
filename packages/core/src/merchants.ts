@@ -127,6 +127,16 @@ CREATE TABLE IF NOT EXISTS worker_heartbeat (
   version  text,
   store    text
 );
+-- Google Calendar two-way sync (Dec 24): which calendar event is a booking, and where we are in the calendar's change feed.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS gcal_event_id text;
+CREATE TABLE IF NOT EXISTS gcal_sync (
+  merchant_id     integer PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
+  sync_token      text,
+  channel_id      text,
+  channel_token   text,
+  channel_expires timestamptz,
+  synced_at       timestamptz
+);
 `;
 
 /** Rows created before multi-store support belong to the first store. */

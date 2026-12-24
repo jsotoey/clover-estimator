@@ -3,4 +3,6 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { startBotWatch } = await import("./lib/botWatch");
   startBotWatch();
+  const { startCalendarWatch } = await import("./lib/calWatch");
+  startCalendarWatch();
 }

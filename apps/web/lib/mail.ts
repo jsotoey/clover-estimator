@@ -53,3 +53,17 @@ async function sendResend(key: string, from: string, e: Email): Promise<{ sent: 
     return { sent: false, reason: err instanceof Error ? err.message : String(err) };
   }
 }
+
+/**
+ * The "From" for a store's emails: the store's own name on the app's sending address. A store can set its own
+ * full sender (mailFrom) once its domain is verified; otherwise MAIL_FROM supplies the address and the store the name.
+ */
+export function senderFor(storeName: string, mailFrom: string | null | undefined, envFrom: string | undefined = process.env.MAIL_FROM): string | null {
+  if (mailFrom) return mailFrom;
+  const raw = envFrom?.trim().replace(/^["']|["']$/g, "");
+  if (!raw) return null;
+  const addr = raw.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] ?? (/^[^\s@<>]+@[^\s@<>]+$/.test(raw) ? raw : null);
+  if (!addr) return raw;
+  const name = storeName.replace(/["<>\r\n]/g, "").trim();
+  return name ? `${name} <${addr}>` : addr;
+}
