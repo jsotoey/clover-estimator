@@ -31,6 +31,7 @@ export interface BookingSettings {
   googleCalendarId: string | null; // if set, visits go on this Google Calendar (not Clover)
   calendarName: string | null;     // name for the calendar we create (default: "<store name> Measure Visits")
   calendarShares: { email: string; role: "reader" | "writer" }[]; // who gets the calendar: reader = view, writer = can move or cancel visits
+  busyCalendars: string[];    // the shop's own calendars (e.g. jobs and installs): anything on them blocks booking times. Needs at least "free/busy" sharing with our Google account
   theme: "default" | "glass"; // "glass" = the Leal Glass website look (Inter, ink + glass blue)
   mailFrom: string | null;    // sender for this store's emails, e.g. "Leal Glass & Mirror <bookings@lealglassco.com>"
 }
@@ -57,11 +58,23 @@ export const DEFAULT_BOOKING: BookingSettings = {
   googleCalendarId: null,
   calendarName: null,
   calendarShares: [],
+  busyCalendars: [],
   theme: "default",
   mailFrom: null,
 };
 
 /** Keep only well-formed shares (a real-looking email and a known role), one per email, at most 20. */
+/** Calendar ids or emails, trimmed, lower-cased, no repeats (max 10). */
+export function cleanCalendarIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const v of raw) {
+    const id = typeof v === "string" ? v.trim().toLowerCase() : "";
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id) && !out.includes(id)) out.push(id);
+  }
+  return out.slice(0, 10);
+}
+
 export function cleanShares(raw: unknown): BookingSettings["calendarShares"] {
   if (!Array.isArray(raw)) return [];
   const seen = new Map<string, "reader" | "writer">();
@@ -110,6 +123,7 @@ export function bookingSettings(raw: unknown): BookingSettings {
     googleCalendarId: typeof r.googleCalendarId === "string" && r.googleCalendarId.trim() ? r.googleCalendarId.trim() : null,
     calendarName: typeof r.calendarName === "string" && r.calendarName.trim() ? r.calendarName.trim().slice(0, 80) : null,
     calendarShares: cleanShares(r.calendarShares),
+    busyCalendars: cleanCalendarIds(r.busyCalendars),
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };
 }

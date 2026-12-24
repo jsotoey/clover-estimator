@@ -25,11 +25,12 @@ export async function busyTimes(merchantId: number, run: Pool | PoolClient = db(
        AND ($2::uuid IS NULL OR id <> $2::uuid)`,
     [merchantId, exceptId]);
   const out: Busy[] = rows.map((r) => ({ start: new Date(r.starts_at).getTime(), minutes: r.minutes, bufferMinutes: r.buffer_minutes }));
-  // Events added by hand on the store's Google Calendar also block those times.
-  const cal = await run.query<{ id: string | null }>(`SELECT booking->>'googleCalendarId' AS id FROM merchants WHERE id = $1`, [merchantId]);
-  if (cal.rows[0]?.id) {
+  // Events added by hand on the store's booking calendar, and anything on the shop's own calendars, also block those times.
+  const cal = await run.query<{ booking: unknown }>(`SELECT booking FROM merchants WHERE id = $1`, [merchantId]);
+  const bs = bookingSettings(cal.rows[0]?.booking);
+  if (bs.googleCalendarId) {
     try {
-      for (const b of await busyBlocks(cal.rows[0].id)) out.push({ start: b.start, minutes: Math.max(1, Math.round((b.end - b.start) / 60_000)), bufferMinutes: 0 });
+      for (const b of await busyBlocks(bs.googleCalendarId, bs.busyCalendars)) out.push({ start: b.start, minutes: Math.max(1, Math.round((b.end - b.start) / 60_000)), bufferMinutes: 0 });
     } catch (e) { console.error("google busy times failed", e); }
   }
   return out;

@@ -62,19 +62,29 @@ export async function addVisit(calendarId: string, v: VisitEvent): Promise<strin
   return j.id;
 }
 
-/** Busy blocks on the calendar (events Felix added by hand), for the next 90 days. */
-export async function busyBlocks(calendarId: string): Promise<{ start: number; end: number }[]> {
+/**
+ * Busy blocks for the next 90 days on the booking calendar plus any of the shop's own calendars (jobs, installs).
+ * The shop's calendars only need "free/busy" sharing with our Google account; we never see what the events are.
+ */
+export async function busyBlocks(calendarId: string, also: string[] = []): Promise<{ start: number; end: number }[]> {
   const k = key();
   if (!k) return [];
   const now = new Date();
+  const ids = [calendarId, ...also.filter((x) => x !== calendarId)];
   const r = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { authorization: `Bearer ${await accessToken(k)}`, "content-type": "application/json" },
-    body: JSON.stringify({ timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 90 * 864e5).toISOString(), items: [{ id: calendarId }] }),
+    body: JSON.stringify({ timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 90 * 864e5).toISOString(), items: ids.map((id) => ({ id })) }),
     signal: AbortSignal.timeout(10_000),
   });
-  const j = (await r.json().catch(() => ({}))) as { calendars?: Record<string, { busy?: { start: string; end: string }[] }> };
-  return (j.calendars?.[calendarId]?.busy ?? []).map((b) => ({ start: Date.parse(b.start), end: Date.parse(b.end) }));
+  const j = (await r.json().catch(() => ({}))) as { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: { reason?: string }[] }> };
+  const out: { start: number; end: number }[] = [];
+  for (const id of ids) {
+    const c = j.calendars?.[id];
+    if (c?.errors?.length) console.error("google busy times: can't read", id, c.errors.map((e) => e.reason).join(","));
+    for (const b of c?.busy ?? []) out.push({ start: Date.parse(b.start), end: Date.parse(b.end) });
+  }
+  return out;
 }
 
 export type CalRole = "reader" | "writer";

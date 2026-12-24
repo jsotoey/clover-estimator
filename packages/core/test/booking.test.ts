@@ -160,3 +160,10 @@ describe("emails after the shop changes a visit", () => {
     expect(shopNotice({ storeName: "Leal", s, b, photos: 0, appUrl: "https://x.test/visits" })!.html).not.toMatch(/Clover/));
   it("plain ics is a normal publish", () => expect(visitIcs({ id: "a", startIso: b.start, minutes: 30, storeName: "L", address: "x", phone: null })).toContain("METHOD:PUBLISH"));
 });
+
+import { cleanCalendarIds } from "../src/booking";
+describe("busyCalendars", () => {
+  it("keeps valid calendar ids once, lower-cased", () => expect(cleanCalendarIds([" Felix@LealGlassCo.com ", "felix@lealglassco.com", "nope", 5])).toEqual(["felix@lealglassco.com"]));
+  it("is empty when missing", () => expect(bookingSettings({ enabled: true }).busyCalendars).toEqual([]));
+  it("is read from the store's settings", () => expect(bookingSettings({ busyCalendars: ["a@b.co"] }).busyCalendars).toEqual(["a@b.co"]));
+});
