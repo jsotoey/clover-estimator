@@ -77,3 +77,4 @@ Goal: a repeat customer types their phone or email and books in a few taps, with
 - [ ] **Mac mini** (always on) to replace the laptop as the worker; Chrome Remote Desktop for sign-ins from the road.
 - [ ] **Least-privilege role** for the assistant employee (try Manager instead of Admin).
 - [ ] **Deposit auto-send** setting per merchant (DEPOSIT_AUTO_SEND exists globally today).
+- [ ] **Booked customers into Clover (Jon, Dec 24):** when someone books a free-measure visit, also add them as a customer in the store's Clover (name, email, phone) so they show up when we build their estimate in the app. No Clover API here, so this would be a worker task like the others (idempotent: skip if the customer already exists), and the estimate chat could also offer booked customers by name.

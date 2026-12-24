@@ -42,7 +42,7 @@ function Field({ label, children, optional }: { label: string; children: React.R
   );
 }
 
-export default function BookingForm({ slug, name, service, accent, tagline }: { slug: string; name: string; service: string; accent: string; tagline: string | null }) {
+export default function BookingForm({ slug, name, service, accent, tagline, theme = "default" }: { slug: string; name: string; service: string; accent: string; tagline: string | null; theme?: "default" | "glass" }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [f, setF] = useState({ projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" });
@@ -137,12 +137,16 @@ export default function BookingForm({ slug, name, service, accent, tagline }: { 
     a.click();
   }
 
-  const style = { "--accent": accent } as React.CSSProperties;
+  // "glass" = the Leal Glass website look: Inter everywhere, cool white page, ink header with glass-blue light.
+  const glass = theme === "glass";
+  const style = (glass
+    ? { "--accent": accent, "--color-paper": "#f5f8fb", "--color-line": "#e7ecf2", "--color-edge": "#d3dbe4", "--color-ink": "#080b10", "--color-muted": "#586372", "--font-display": '"Inter Variable", system-ui, sans-serif' }
+    : { "--accent": accent }) as unknown as React.CSSProperties;
   const input = "h-12 w-full rounded-xl border border-edge bg-white px-3.5 text-base outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_15%,transparent)]";
 
   const header = (
-    <header className="relative overflow-hidden bg-[var(--accent)] text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(255,255,255,0.18),transparent_55%)]" aria-hidden="true" />
+    <header className={`relative overflow-hidden text-white ${glass ? "bg-[#080b10]" : "bg-[var(--accent)]"}`}>
+      <div className={`absolute inset-0 ${glass ? "bg-[radial-gradient(90%_140%_at_100%_0%,rgba(46,155,214,0.45),transparent_60%)]" : "bg-[radial-gradient(120%_120%_at_100%_0%,rgba(255,255,255,0.18),transparent_55%)]"}`} aria-hidden="true" />
       <div className="relative mx-auto max-w-5xl px-5 pb-8 pt-7 sm:px-8 sm:pb-10 sm:pt-10">
         <p className="text-sm font-semibold tracking-wide text-white/80">{name}{tagline ? ` · ${tagline}` : ""}</p>
         <h1 className="mt-1 font-display text-[30px] font-bold leading-[1.1] sm:text-[40px]">

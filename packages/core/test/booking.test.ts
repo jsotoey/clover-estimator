@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingSettings, checkBookingRequest, fitsHours, isOpen, openSlots, visitNote, zonedInstant, zonedClock } from "../src/booking";
+import { bookingSettings, cleanShares, checkBookingRequest, fitsHours, isOpen, openSlots, visitNote, zonedInstant, zonedClock } from "../src/booking";
 
 const leal = bookingSettings({
   enabled: true, service: "Free Measure & Estimate", employee: "Estimator",
@@ -120,5 +120,18 @@ describe("holidays and closed days", () => {
     expect(days.find((d) => d.date === "2026-12-01")!.slots.length).toBeGreaterThan(0);
     const off = settingsFor({ enabled: true, holidays: false });
     expect(slotsFor(off, now, []).find((d) => d.date === "2026-11-26")!.slots.length).toBeGreaterThan(0);
+  });
+});
+
+describe("calendar shares", () => {
+  it("keeps good shares, lower-cases, drops bad ones and duplicates, and lets writer win", () => {
+    expect(cleanShares([
+      { email: "A@x.com", role: "reader" }, { email: "a@x.com", role: "writer" },
+      { email: "nope", role: "reader" }, { email: "b@x.com", role: "owner" }, "junk", null,
+    ])).toEqual([{ email: "a@x.com", role: "writer" }]);
+  });
+  it("defaults to nobody and survives bad input", () => {
+    expect(bookingSettings({}).calendarShares).toEqual([]);
+    expect(bookingSettings({ calendarShares: "x" }).calendarShares).toEqual([]);
   });
 });

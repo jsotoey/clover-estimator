@@ -1,5 +1,6 @@
-import { checkBookingRequest, customerConfirmation, fitsHours, isOpen, visitLength, shopNotice, zonedClock, zonedDate, type BookingRequest } from "@ce/core";
+import { checkBookingRequest, customerConfirmation, visitNote, fitsHours, isOpen, visitLength, shopNotice, zonedClock, zonedDate, type BookingRequest } from "@ce/core";
 import { sendEmail } from "@/lib/mail";
+import { addVisit, googleConfigured } from "@/lib/gcal";
 import { db } from "@/lib/db";
 import { busyTimes, type bookingStore } from "@/lib/booking";
 
@@ -21,6 +22,8 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
   if (!fitsHours(store.settings, Date.parse(b.start)))
     return { ok: false, status: 400, error: "That time runs past our visit hours. Please pick an earlier time." };
 
+  // Stores with a Google Calendar skip the Clover worker: the visit goes straight on that calendar.
+  const useGoogle = !!store.settings.googleCalendarId && googleConfigured();
   const client = await db().connect();
   try {
     await client.query("BEGIN");
@@ -31,21 +34,35 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
     }
     const ins = await client.query<{ id: string }>(
       `INSERT INTO bookings (merchant_id, starts_at, minutes, buffer_minutes, first_name, last_name, email, phone,
-                             street, unit, city, zip, project_type, details, ip, text_consent)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+                             street, unit, city, zip, project_type, details, ip, text_consent, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
       [store.id, b.start, visitLength(store.settings), store.settings.bufferMinutes, b.firstName, b.lastName, b.email, b.phone,
-       b.street, b.unit ?? null, b.city, b.zip, b.projectType, b.details, opts.ip ?? null, !!opts.textConsent]);
+       b.street, b.unit ?? null, b.city, b.zip, b.projectType, b.details, opts.ip ?? null, !!opts.textConsent, useGoogle ? "booked" : "to_book"]);
     const id = ins.rows[0].id;
     for (const f of opts.photos ?? [])
       await client.query(
         `INSERT INTO files (booking_id, kind, name, content_type, data) VALUES ($1, 'photo', $2, $3, $4)`,
         [id, f.name.replace(/[^\w.-]/g, "_").slice(0, 80) || "photo.jpg", f.type, Buffer.from(await f.arrayBuffer())]);
     await client.query("COMMIT");
-    // Confirmation now (the Clover calendar entry follows from the worker). Failures don't undo the booking.
+    if (useGoogle) {
+      try {
+        const gid = await addVisit(store.settings.googleCalendarId!, {
+          title: `Free measure: ${b.firstName} ${b.lastName}`.trim(),
+          description: visitNote(b, opts.photos?.length ?? 0) + `\nEmail: ${b.email}`,
+          location: `${b.street}${b.unit ? ` ${b.unit}` : ""}, ${b.city} ${b.zip}`,
+          start: b.start, minutes: visitLength(store.settings), timeZone: store.settings.timeZone,
+        });
+        await db().query(`INSERT INTO events (type, detail) VALUES ('gcal_added', $1)`, [JSON.stringify({ booking: id, event: gid })]).catch(() => {});
+      } catch (e) {
+        console.error("google calendar failed", e);
+        await db().query(`UPDATE bookings SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [id, `Not on the Google Calendar yet: ${e instanceof Error ? e.message : String(e)}`]).catch(() => {});
+      }
+    }
+    // Confirmation now (for Clover stores the calendar entry follows from the worker). Failures don't undo the booking.
     const results = await Promise.all([
-      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b })),
+      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b }), store.settings.mailFrom),
       ...[shopNotice({ storeName: store.name, s: store.settings, b, photos: opts.photos?.length ?? 0, appUrl: `${opts.appOrigin ?? ""}/visits` })]
-        .filter((e) => e !== null).map((e) => sendEmail(e!)),
+        .filter((e) => e !== null).map((e) => sendEmail(e!, store.settings.mailFrom)),
     ]);
     await db().query(`INSERT INTO events (type, detail) VALUES ('booking_emails', $1)`,
       [JSON.stringify({ booking: id, customer: results[0], shop: results[1] ?? null })]).catch(() => {});
