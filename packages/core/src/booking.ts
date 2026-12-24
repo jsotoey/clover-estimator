@@ -29,6 +29,8 @@ export interface BookingSettings {
   closedDates: string[];      // extra days off, "YYYY-MM-DD" (vacations, inventory day)
   holidays: boolean;          // skip the major US holidays (default on)
   googleCalendarId: string | null; // if set, visits go on this Google Calendar (not Clover)
+  calendarName: string | null;     // name for the calendar we create (default: "<store name> Measure Visits")
+  calendarShares: { email: string; role: "reader" | "writer" }[]; // who gets the calendar: reader = view, writer = can move or cancel visits
   theme: "default" | "glass"; // "glass" = the Leal Glass website look (Inter, ink + glass blue)
   mailFrom: string | null;    // sender for this store's emails, e.g. "Leal Glass & Mirror <bookings@lealglassco.com>"
 }
@@ -53,9 +55,24 @@ export const DEFAULT_BOOKING: BookingSettings = {
   closedDates: [],
   holidays: true,
   googleCalendarId: null,
+  calendarName: null,
+  calendarShares: [],
   theme: "default",
   mailFrom: null,
 };
+
+/** Keep only well-formed shares (a real-looking email and a known role), one per email, at most 20. */
+export function cleanShares(raw: unknown): BookingSettings["calendarShares"] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Map<string, "reader" | "writer">();
+  for (const x of raw) {
+    const o = (x && typeof x === "object" ? x : {}) as { email?: unknown; role?: unknown };
+    const email = typeof o.email === "string" ? o.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (o.role !== "reader" && o.role !== "writer")) continue;
+    if (seen.get(email) !== "writer") seen.set(email, o.role);
+  }
+  return [...seen].slice(0, 20).map(([email, role]) => ({ email, role }));
+}
 
 /** Merge a store's saved JSON over the defaults, clamping numbers to sane ranges. */
 export function bookingSettings(raw: unknown): BookingSettings {
@@ -91,6 +108,8 @@ export function bookingSettings(raw: unknown): BookingSettings {
     holidays: r.holidays !== false,
     theme: r.theme === "glass" ? "glass" : "default",
     googleCalendarId: typeof r.googleCalendarId === "string" && r.googleCalendarId.trim() ? r.googleCalendarId.trim() : null,
+    calendarName: typeof r.calendarName === "string" && r.calendarName.trim() ? r.calendarName.trim().slice(0, 80) : null,
+    calendarShares: cleanShares(r.calendarShares),
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };
 }
