@@ -33,11 +33,14 @@ const norm = (t: string) => t.toLowerCase().replace(/&/g, " and ").replace(/[^a-
 export async function storeShown(page: Page): Promise<boolean | null> {
   const want = norm(activeStore().cloverName);
   if (!want) return null;
+  let last = "";
   for (let i = 0; i < 6; i++) {
-    const text = norm(await page.locator("body").innerText({ timeout: 2000 }).catch(() => ""));
-    if (text.includes(want)) return true;
+    last = norm(await page.locator("body").innerText({ timeout: 2000 }).catch(() => ""));
+    if (last.includes(want)) return true;
     await page.waitForTimeout(800);
   }
+  // Diagnostics only: say what the bot's page actually showed, so a mismatch can be explained.
+  console.warn(`[store guard] wanted "${want}" but ${page.url()} showed: "${last.slice(0, 300)}"`);
   return false;
 }
 
