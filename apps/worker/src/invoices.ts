@@ -183,7 +183,15 @@ export async function checkAcceptances(): Promise<boolean> {
             const any = matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true, anyName: true }).filter(free);
             if (any.length === 1) row = any[0];
           }
-          if (!row) continue;
+          if (!row) {
+            // Say what the bot saw, so a miss can be understood from the app (shown under "Check now").
+            const near = rows.filter((x) => x.totalCents !== null && x.totalCents >= r.total_cents - 1 && x.totalCents <= r.total_cents * 2).slice(0, 4)
+              .map((x) => `${x.number || x.reference} ${x.customer} $${((x.totalCents ?? 0) / 100).toFixed(2)} ${x.status}`).join("; ");
+            await db().query(`UPDATE invoices SET error = $2 WHERE id = $1 AND status = 'sent'`,
+              [r.id, `Looked at ${rows.length} Clover invoices, none matched $${(r.total_cents / 100).toFixed(2)}.${near ? ` Closest: ${near}` : ""}`.slice(0, 400)]).catch(() => {});
+            continue;
+          }
+          await db().query(`UPDATE invoices SET error = NULL WHERE id = $1 AND error LIKE 'Looked at%'`, [r.id]).catch(() => {});
           claimed.add(row.number || row.reference);
           if (!r.num && row.number) await db().query(`UPDATE invoices SET clover_invoice_number = $2 WHERE id = $1`, [r.id, row.number]);
           if (!isPaidStatus(row.status)) continue;

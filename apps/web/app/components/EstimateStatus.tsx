@@ -134,7 +134,7 @@ function invoiceStep(id: string, inv: InvoiceInfo, accepted: boolean, name: stri
     : null;
   const link = sms && <a href={sms} className="mt-1 text-sm font-semibold text-brand underline">Text the pay link</a>;
   switch (inv.status) {
-    case "sent": return <Step key={inv.kind} state="now" title={`${label} · waiting for payment`} sub={`Invoice emailed${inv.updatedAt ? ` ${fmtWhen(inv.updatedAt)}` : ""}`}>{link}<CheckNow id={id} checkedAt={inv.checkedAt ?? checkedAt} /><MarkPaid id={id} inv={inv} /></Step>;
+    case "sent": return <Step key={inv.kind} state="now" title={`${label} · waiting for payment`} sub={`Invoice emailed${inv.updatedAt ? ` ${fmtWhen(inv.updatedAt)}` : ""}`}>{link}<CheckNow id={id} checkedAt={inv.checkedAt ?? checkedAt} />{inv.error && <p className="text-[12px] leading-snug text-muted">{inv.error}</p>}<MarkPaid id={id} inv={inv} /></Step>;
     case "paid_in_person": return <Step key={inv.kind} state="done" title={`${label} · paid in person`}><UndoPaid id={id} inv={inv} /></Step>;
     case "paid": return <Step key={inv.kind} state="done" title={`${label} · paid`} sub={`${inv.paidAt ? `Clover shows it paid · ${fmtWhen(inv.paidAt)}` : "Clover shows it paid"}${inv.paidTotalCents && inv.paidTotalCents > inv.totalCents + 1 ? ` · ${money(inv.paidTotalCents)} received, including a ${money(inv.paidTotalCents - inv.totalCents)} tip` : ""}`} />;
     case "approved": case "sending": return <Step key={inv.kind} state="now" title={label} sub="Putting the invoice into Clover…" />;
