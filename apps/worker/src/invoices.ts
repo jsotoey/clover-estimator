@@ -174,8 +174,11 @@ export async function checkAcceptances(): Promise<boolean> {
         for (const r of myInv) {
           // Prefer Clover's invoice number; otherwise customer + amount (oldest unclaimed match).
           // A paid invoice may now show a higher total (the customer added a tip), so paid rows up to double still match.
-          const free = (x: { number: string; reference: string }) => !claimed.has(x.number || x.reference) && !myInv.some((o) => o.id !== r.id && o.num && o.num === x.number);
-          let row = (r.num && rows.find((x) => x.number === r.num))
+          // The key for a row is its invoice number, or Clover's reference when no number was set. A stored "— —" is no key.
+          const key = (x: { number: string; reference: string }) => x.number || x.reference;
+          const stored = r.num && /[A-Za-z0-9]/.test(r.num) ? r.num : null;
+          const free = (x: { number: string; reference: string }) => !claimed.has(key(x)) && !myInv.some((o) => o.id !== r.id && o.num && o.num === key(x));
+          let row = (stored && rows.find((x) => key(x) === stored))
             || matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true }).filter(free).pop();
           // Clover can file the invoice under an older customer with the same email or phone, so the name on the list
           // isn't the estimate's. Then go by amount alone, but only when exactly one unclaimed row fits.
@@ -186,14 +189,14 @@ export async function checkAcceptances(): Promise<boolean> {
           if (!row) {
             // Say what the bot saw, so a miss can be understood from the app (shown under "Check now").
             const near = rows.filter((x) => x.totalCents !== null && x.totalCents >= r.total_cents - 1 && x.totalCents <= r.total_cents * 2).slice(0, 4)
-              .map((x) => `${x.number || x.reference} ${x.customer} $${((x.totalCents ?? 0) / 100).toFixed(2)} ${x.status}`).join("; ");
+              .map((x) => `${key(x)} ${x.customer} $${((x.totalCents ?? 0) / 100).toFixed(2)} ${x.status}`).join("; ");
             await db().query(`UPDATE invoices SET error = $2 WHERE id = $1 AND status = 'sent'`,
               [r.id, `Looked at ${rows.length} Clover invoices, none matched $${(r.total_cents / 100).toFixed(2)}.${near ? ` Closest: ${near}` : ""}`.slice(0, 400)]).catch(() => {});
             continue;
           }
           await db().query(`UPDATE invoices SET error = NULL WHERE id = $1 AND error LIKE 'Looked at%'`, [r.id]).catch(() => {});
-          claimed.add(row.number || row.reference);
-          if (!r.num && row.number) await db().query(`UPDATE invoices SET clover_invoice_number = $2 WHERE id = $1`, [r.id, row.number]);
+          claimed.add(key(row));
+          if (!stored && key(row)) await db().query(`UPDATE invoices SET clover_invoice_number = $2 WHERE id = $1`, [r.id, key(row)]);
           if (!isPaidStatus(row.status)) continue;
           const upd = await db().query(
             `UPDATE invoices SET status = 'paid', paid_at = now(), updated_at = now() WHERE id = $1 AND status = 'sent'`, [r.id]
@@ -201,7 +204,7 @@ export async function checkAcceptances(): Promise<boolean> {
           if (!upd.rowCount) continue;
           const paidTotal = row.totalCents ?? r.total_cents;
           await db().query(`UPDATE invoices SET paid_total_cents = $2 WHERE id = $1`, [r.id, paidTotal]).catch(() => {});
-          await logEvent(r.estimate_id, "invoice_paid", { kind: r.kind, total: r.total_cents, paidTotal, tip: Math.max(0, paidTotal - r.total_cents), cloverNumber: row.number });
+          await logEvent(r.estimate_id, "invoice_paid", { kind: r.kind, total: r.total_cents, paidTotal, tip: Math.max(0, paidTotal - r.total_cents), cloverNumber: key(row) });
           if (r.kind === "deposit") await planInstall(r.estimate_id, new Date());
         }
       }

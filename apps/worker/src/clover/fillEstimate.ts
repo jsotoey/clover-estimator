@@ -667,7 +667,8 @@ export async function fillInvoice(
   for (let i = 0; i < 3 && !cloverNumber; i++) {
     if (i) await page.waitForTimeout(4000);
     const rows = await readInvoiceRows(page).catch(() => [] as InvoiceRow[]);
-    cloverNumber = matchInvoiceRows(rows, estimate.customer.name, cloverTotal)[0]?.number || undefined;
+    const hit = matchInvoiceRows(rows, estimate.customer.name, cloverTotal)[0];
+    cloverNumber = hit ? hit.number || hit.reference || undefined : undefined;
   }
   return { sent: true, cloverTotalCents: cloverTotal, payLink, cloverNumber };
 }
@@ -685,12 +686,14 @@ export function parseInvoiceTable(headers: string[], rows: string[][]): InvoiceR
   const iRef = col(/reference/i), iNum = col(/invoice\s*#/i), iCust = col(/customer/i), iTot = col(/^total/i),
     iSent = col(/sent date/i), iStatus = col(/status/i);
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
+  // Clover shows "— —" in Invoice # when none was set: that is no number (every row would share it).
+  const real = (v: string) => (/[A-Za-z0-9]/.test(v) ? v : "");
   return rows
     .filter((r) => r.length >= 3)
     .map((r) => {
       const t = cell(r, iTot).match(/-?\$?([\d,]+\.\d{2})/);
       return {
-        reference: cell(r, iRef), number: cell(r, iNum), customer: cell(r, iCust),
+        reference: cell(r, iRef), number: real(cell(r, iNum)), customer: cell(r, iCust),
         totalCents: t ? Math.round(Number(t[1].replace(/,/g, "")) * 100) : null,
         sent: cell(r, iSent), status: cell(r, iStatus),
       };

@@ -55,3 +55,20 @@ describe("invoice filed under a different Clover customer", () => {
   });
 });
 
+describe("rows with no invoice number", () => {
+  const h = ["Reference #", "Invoice #", "Customer", "Total", "Sent date", "Due date", "Status"];
+  const rows = parseInvoiceTable(h, [
+    ["G8HSPX3E8Y4VA", "— —", "Jonathan Soto CPU4704-WA", "$10,662.50", "Dec 25, 2026", "Dec 25, 2026", "Paid"],
+    ["ZHCG46ZH0JXMA", "— —", "Félix Peg OUCH76", "$325.15", "Dec 19, 2026", "Dec 19, 2026", "Overdue"],
+  ]);
+  it("treats the dash placeholder as no number, so rows keep their own reference", () => {
+    expect(rows.map((r) => r.number)).toEqual(["", ""]);
+    expect(rows.map((r) => r.reference)).toEqual(["G8HSPX3E8Y4VA", "ZHCG46ZH0JXMA"]);
+  });
+  it("finds the paid deposit by amount even though the name differs", () => {
+    const m = matchInvoiceRows(rows, "Peter Soto", 1066250, { allowTip: true, anyName: true });
+    expect(m).toHaveLength(1);
+    expect(m[0].status).toBe("Paid");
+  });
+});
+
