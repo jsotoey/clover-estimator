@@ -174,8 +174,15 @@ export async function checkAcceptances(): Promise<boolean> {
         for (const r of myInv) {
           // Prefer Clover's invoice number; otherwise customer + amount (oldest unclaimed match).
           // A paid invoice may now show a higher total (the customer added a tip), so paid rows up to double still match.
-          const row = (r.num && rows.find((x) => x.number === r.num))
-            || matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true }).filter((x) => !claimed.has(x.number || x.reference)).pop();
+          const free = (x: { number: string; reference: string }) => !claimed.has(x.number || x.reference) && !myInv.some((o) => o.id !== r.id && o.num && o.num === x.number);
+          let row = (r.num && rows.find((x) => x.number === r.num))
+            || matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true }).filter(free).pop();
+          // Clover can file the invoice under an older customer with the same email or phone, so the name on the list
+          // isn't the estimate's. Then go by amount alone, but only when exactly one unclaimed row fits.
+          if (!row) {
+            const any = matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true, anyName: true }).filter(free);
+            if (any.length === 1) row = any[0];
+          }
           if (!row) continue;
           claimed.add(row.number || row.reference);
           if (!r.num && row.number) await db().query(`UPDATE invoices SET clover_invoice_number = $2 WHERE id = $1`, [r.id, row.number]);

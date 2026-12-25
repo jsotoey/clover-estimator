@@ -46,3 +46,12 @@ describe("a paid invoice that picked up a tip", () => {
   });
 });
 
+describe("invoice filed under a different Clover customer", () => {
+  const h = ["Reference #", "Invoice #", "Customer", "", "Total", "Sent date", "Due date", "Status", ""];
+  const list = parseInvoiceTable(h, [["", "G8HSPX3E8Y4VA", "Jonathan Soto CPU4704-WA", "", "$12,261.88", "Dec 25, 2026", "", "Paid", ""]]);
+  it("is not found by name, but is by amount when anyName is set", () => {
+    expect(matchInvoiceRows(list, "Peter Soto", 1066250, { allowTip: true })).toEqual([]);
+    expect(matchInvoiceRows(list, "Peter Soto", 1066250, { allowTip: true, anyName: true }).map((r) => r.number)).toEqual(["G8HSPX3E8Y4VA"]);
+  });
+});
+

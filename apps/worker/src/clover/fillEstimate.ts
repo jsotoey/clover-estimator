@@ -701,10 +701,12 @@ export function parseInvoiceTable(headers: string[], rows: string[][]): InvoiceR
  * Rows for this customer (first name match) and amount (within a cent), in the order Clover lists them (newest first).
  * With `allowTip`, a row that is Paid and up to double the amount also counts: the pay page lets customers add a tip,
  * which raises the invoice total in Clover's list after the invoice was sent.
+ * With `anyName`, the customer name is ignored (Clover can attach the invoice to an older customer with the same email
+ * or phone, so the name on the list isn't the estimate's name). Callers must then insist on a single match.
  */
-export function matchInvoiceRows(rows: InvoiceRow[], customerName: string, totalCents: number, o: { allowTip?: boolean } = {}): InvoiceRow[] {
+export function matchInvoiceRows(rows: InvoiceRow[], customerName: string, totalCents: number, o: { allowTip?: boolean; anyName?: boolean } = {}): InvoiceRow[] {
   const first = customerName.trim().replace(/^test\s+/i, "").split(/\s+/)[0]?.toLowerCase() ?? "";
-  const named = (r: InvoiceRow) => !first || r.customer.toLowerCase().includes(first);
+  const named = (r: InvoiceRow) => !!o.anyName || !first || r.customer.toLowerCase().includes(first);
   return rows.filter((r) => {
     if (r.totalCents === null || !named(r)) return false;
     if (Math.abs(r.totalCents - totalCents) <= 1) return true;
