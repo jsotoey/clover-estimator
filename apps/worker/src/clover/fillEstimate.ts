@@ -661,9 +661,15 @@ export async function fillInvoice(
   }
   if (!confirmed) throw new FillError("Clicked Send on the invoice, but couldn't confirm it in Clover. Check Clover's Invoices page before retrying.");
   // Note Clover's invoice number (newest matching row), so paid detection can find this exact invoice later.
-  const rows = await readInvoiceRows(page).catch(() => [] as InvoiceRow[]);
-  const mine = matchInvoiceRows(rows, estimate.customer.name, cloverTotal);
-  return { sent: true, cloverTotalCents: cloverTotal, payLink, cloverNumber: mine[0]?.number || undefined };
+  // The list can lag a few seconds behind the Send click, so look up to three times. Without the number, a customer
+  // who pays (and tips) before the bot's next look would change the amount and the invoice could no longer be found.
+  let cloverNumber: string | undefined;
+  for (let i = 0; i < 3 && !cloverNumber; i++) {
+    if (i) await page.waitForTimeout(4000);
+    const rows = await readInvoiceRows(page).catch(() => [] as InvoiceRow[]);
+    cloverNumber = matchInvoiceRows(rows, estimate.customer.name, cloverTotal)[0]?.number || undefined;
+  }
+  return { sent: true, cloverTotalCents: cloverTotal, payLink, cloverNumber };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -691,10 +697,19 @@ export function parseInvoiceTable(headers: string[], rows: string[][]): InvoiceR
     });
 }
 
-/** Rows for this customer (first name match) and amount (within a cent), newest first as Clover lists them. */
-export function matchInvoiceRows(rows: InvoiceRow[], customerName: string, totalCents: number): InvoiceRow[] {
+/**
+ * Rows for this customer (first name match) and amount (within a cent), in the order Clover lists them (newest first).
+ * With `allowTip`, a row that is Paid and up to double the amount also counts: the pay page lets customers add a tip,
+ * which raises the invoice total in Clover's list after the invoice was sent.
+ */
+export function matchInvoiceRows(rows: InvoiceRow[], customerName: string, totalCents: number, o: { allowTip?: boolean } = {}): InvoiceRow[] {
   const first = customerName.trim().replace(/^test\s+/i, "").split(/\s+/)[0]?.toLowerCase() ?? "";
-  return rows.filter((r) => r.totalCents !== null && Math.abs(r.totalCents - totalCents) <= 1 && (!first || r.customer.toLowerCase().includes(first)));
+  const named = (r: InvoiceRow) => !first || r.customer.toLowerCase().includes(first);
+  return rows.filter((r) => {
+    if (r.totalCents === null || !named(r)) return false;
+    if (Math.abs(r.totalCents - totalCents) <= 1) return true;
+    return !!o.allowTip && isPaidStatus(r.status) && r.totalCents > totalCents + 1 && r.totalCents <= totalCents * 2;
+  });
 }
 
 /** "Paid" counts; "Unpaid", "Partially paid", "Overdue" don't. */

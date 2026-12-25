@@ -26,3 +26,23 @@ describe("Clover invoice list", () => {
     expect(isPaidStatus("Overdue")).toBe(false);
   });
 });
+
+describe("a paid invoice that picked up a tip", () => {
+  const h = ["Reference #", "Invoice #", "Customer", "", "Total", "Sent date", "Due date", "Status", ""];
+  const list = parseInvoiceTable(h, [
+    ["", "BAL1", "Jonathan Soto CPU4704-WA", "", "$10,662.50", "Dec 26, 2026", "", "Unpaid", ""], // balance, same amount, newer
+    ["", "DEP1", "Jonathan Soto CPU4704-WA", "", "$12,261.88", "Dec 25, 2026", "Dec 25, 2026", "Paid", ""], // deposit + $1,599.38 tip
+  ]);
+  it("does not match the tipped row without allowTip", () => {
+    expect(matchInvoiceRows(list, "Jonathan Soto", 1066250).map((r) => r.number)).toEqual(["BAL1"]);
+  });
+  it("matches it with allowTip, oldest last so the deposit gets its own row", () => {
+    expect(matchInvoiceRows(list, "Jonathan Soto", 1066250, { allowTip: true }).map((r) => r.number)).toEqual(["BAL1", "DEP1"]);
+    expect(matchInvoiceRows(list, "Jonathan Soto", 1066250, { allowTip: true }).pop()?.number).toBe("DEP1");
+  });
+  it("ignores an unpaid row that is far off, and a tip bigger than the invoice itself", () => {
+    const odd = parseInvoiceTable(h, [["", "X1", "Jonathan Soto", "", "$11,000.00", "", "", "Unpaid", ""], ["", "X2", "Jonathan Soto", "", "$30,000.00", "", "", "Paid", ""]]);
+    expect(matchInvoiceRows(odd, "Jonathan Soto", 1066250, { allowTip: true })).toEqual([]);
+  });
+});
+

@@ -3,11 +3,12 @@ import { useState } from "react";
 import { SectionLabel, card, heroCard, Progress, btnPrimary, btnSecondary, btnDanger, money, fmtWhen, fmtDay } from "./ui";
 import { stage } from "@/lib/stage";
 import { nextOpenInvoice, canSend, isLocked } from "@/lib/invoiceFlow";
+import { whatsNext } from "@/lib/expect";
 
-export interface InvoiceInfo { kind: "deposit" | "balance"; status: string; totalCents: number; payLink: string | null; error: string | null; updatedAt?: string; paidAt?: string | null }
+export interface InvoiceInfo { kind: "deposit" | "balance"; status: string; totalCents: number; payLink: string | null; error: string | null; updatedAt?: string; paidAt?: string | null; checkedAt?: string | null; paidTotalCents?: number | null }
 export interface InstallInfo { date: string; earliest: string; status: string; materials: string; error: string | null; crew: string | null }
 export interface StatusData {
-  sentForReal?: boolean; acceptedAt?: string | null; sentAt?: string | null; invoices?: InvoiceInfo[]; install?: InstallInfo | null;
+  sentForReal?: boolean; checkedAt?: string | null; acceptedAt?: string | null; sentAt?: string | null; invoices?: InvoiceInfo[]; install?: InstallInfo | null;
   estimate?: { customer?: { name?: string; phone?: string; job_address?: string }; service_date?: string; delivery?: string } | null;
   computed?: { totalCents?: number } | null;
   status: string; signInOpen?: boolean; error: string | null; cloverEstimateNumber: string | null; screenshots: string[];
@@ -87,7 +88,7 @@ function UndoPaid({ id, inv }: { id: string; inv: InvoiceInfo }) {
 }
 
 /** "Check now": the bot looks at Clover within seconds instead of on its next round. */
-function CheckNow({ id }: { id: string }) {
+function CheckNow({ id, checkedAt }: { id: string; checkedAt?: string | null }) {
   const [state, setState] = useState<"" | "asked">("");
   async function go() {
     setState("asked");
@@ -96,7 +97,10 @@ function CheckNow({ id }: { id: string }) {
   }
   return state === "asked"
     ? <p className="mt-1 text-sm text-muted">Checking Clover now…</p>
-    : <button onClick={go} className="mt-1 self-start text-sm font-semibold text-brand underline">Check now</button>;
+    : <span className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+        <button onClick={go} className="self-start font-semibold text-brand underline">Check now</button>
+        <span className="text-muted">{checkedAt ? `Last checked ${fmtWhen(checkedAt)}` : "Not checked yet. The bot looks every minute or so."}</span>
+      </span>;
 }
 
 /** "Mark paid" on one invoice: deposit or balance, whether or not the invoice was emailed. */
@@ -123,16 +127,16 @@ function MarkPaid({ id, inv }: { id: string; inv: InvoiceInfo }) {
   );
 }
 
-function invoiceStep(id: string, inv: InvoiceInfo, accepted: boolean, name: string | undefined, phone: string | undefined) {
+function invoiceStep(id: string, inv: InvoiceInfo, accepted: boolean, name: string | undefined, phone: string | undefined, checkedAt?: string | null) {
   const label = `${inv.kind === "deposit" ? "Deposit" : "Balance"} ${money(inv.totalCents)}`;
   const sms = phone && inv.payLink
     ? `sms:${phone.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(`Hi ${name?.split(" ")[0] ?? ""}, here's your ${inv.kind} invoice: ${inv.payLink}`)}`
     : null;
   const link = sms && <a href={sms} className="mt-1 text-sm font-semibold text-brand underline">Text the pay link</a>;
   switch (inv.status) {
-    case "sent": return <Step key={inv.kind} state="now" title={`${label} · waiting for payment`} sub={`Invoice emailed${inv.updatedAt ? ` ${fmtWhen(inv.updatedAt)}` : ""}`}>{link}<CheckNow id={id} /><MarkPaid id={id} inv={inv} /></Step>;
+    case "sent": return <Step key={inv.kind} state="now" title={`${label} · waiting for payment`} sub={`Invoice emailed${inv.updatedAt ? ` ${fmtWhen(inv.updatedAt)}` : ""}`}>{link}<CheckNow id={id} checkedAt={inv.checkedAt ?? checkedAt} /><MarkPaid id={id} inv={inv} /></Step>;
     case "paid_in_person": return <Step key={inv.kind} state="done" title={`${label} · paid in person`}><UndoPaid id={id} inv={inv} /></Step>;
-    case "paid": return <Step key={inv.kind} state="done" title={`${label} · paid`} sub={inv.paidAt ? `Clover shows it paid · ${fmtWhen(inv.paidAt)}` : "Clover shows it paid"} />;
+    case "paid": return <Step key={inv.kind} state="done" title={`${label} · paid`} sub={`${inv.paidAt ? `Clover shows it paid · ${fmtWhen(inv.paidAt)}` : "Clover shows it paid"}${inv.paidTotalCents && inv.paidTotalCents > inv.totalCents + 1 ? ` · ${money(inv.paidTotalCents)} received, including a ${money(inv.paidTotalCents - inv.totalCents)} tip` : ""}`} />;
     case "approved": case "sending": return <Step key={inv.kind} state="now" title={label} sub="Putting the invoice into Clover…" />;
     case "failed": return <Step key={inv.kind} state="bad" title={`${label} · didn't go through`} sub={inv.error ?? "Clover didn't take it. Nothing was sent. Tap Try again below."}><MarkPaid id={id} inv={inv} /></Step>;
     default: return <Step key={inv.kind} state="todo" title={label}
@@ -287,6 +291,16 @@ export function StatusBody({ id, data }: { id: string; data: StatusData }) {
     const how = data.estimate?.delivery === "both" ? "email and text" : data.estimate?.delivery === "sms" ? "text" : "email";
     const note = data.error && !data.error.startsWith("dry run") ? data.error : null;
     const invoices = data.invoices ?? [];
+    const first = firstName(data);
+    const tipOf = (i?: InvoiceInfo) => (i?.paidTotalCents && i.paidTotalCents > i.totalCents + 1 ? money(i.paidTotalCents - i.totalCents) : null);
+    const fmt = (i?: InvoiceInfo) => i ? { status: i.status, amount: money(i.totalCents), paidAmount: i.paidTotalCents ? money(i.paidTotalCents) : null, tip: tipOf(i) } : null;
+    const inst = data.install;
+    const expect = whatsNext({
+      name: first, accepted: !!data.acceptedAt, expires: null,
+      deposit: fmt(invoices.find((i) => i.kind === "deposit")), balance: fmt(invoices.find((i) => i.kind === "balance")),
+      install: inst ? { status: inst.status, date: fmtDay(inst.date), materials: inst.materials } : null,
+      installsOn: invoices.some((i) => i.kind === "deposit"), everyMinutes: 0.5,
+    });
     return (
       <section className={`${card} px-[18px] pb-0.5 pt-[18px]`}>
         <Step state="done" title={`Estimate sent${data.cloverEstimateNumber ? ` · #${data.cloverEstimateNumber}` : ""}`}
@@ -295,14 +309,22 @@ export function StatusBody({ id, data }: { id: string; data: StatusData }) {
         </Step>
         {data.acceptedAt
           ? <Step state="done" title="Customer accepted" sub={fmtWhen(data.acceptedAt)} />
-          : <Step state="now" title="Waiting for the customer to accept" sub="Checked about every minute right after sending"><CheckNow id={id} /></Step>}
+          : <Step state="now" title="Waiting for the customer to accept" sub="Checked about every minute right after sending"><CheckNow id={id} checkedAt={data.checkedAt} /></Step>}
         {invoices.map((inv) => (
           <div key={inv.kind}>
-            {invoiceStep(id, inv, !!data.acceptedAt, c?.name, c?.phone)}
+            {invoiceStep(id, inv, !!data.acceptedAt, c?.name, c?.phone, data.checkedAt)}
             {inv.kind === "deposit" && data.install && <InstallStep id={id} i={data.install} agreed={data.estimate?.service_date} />}
           </div>
         ))}
         {invoices.length > 0 && invoices.every((i) => i.status === "paid_in_person" || i.status === "paid") && <Step state="done" title="All paid" />}
+        {expect && (
+          <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-brand-soft px-3.5 py-3">
+            <SectionLabel>{expect.title}</SectionLabel>
+            {expect.items.map((it, n) => (
+              <p key={n} className="text-[13.5px] leading-snug"><span className="font-semibold">{{ you: "You", customer: first, app: "The app" }[it.who]}: </span>{it.text}</p>
+            ))}
+          </div>
+        )}
       </section>
     );
   }

@@ -117,7 +117,7 @@ let lastCheck = 0;
 let lastPeek = 0;
 let hurry = false;
 export async function checkAcceptances(): Promise<boolean> {
-  // Normally every few minutes. Faster (45s) for an hour after an estimate or invoice goes out, and right
+  // Normally every few minutes. Faster (30s) for an hour after an estimate or invoice goes out, and right
   // away when someone taps "Check now" in the app. The cheap database peek runs at most every 10 seconds.
   if (Date.now() - lastPeek > 10_000) {
     lastPeek = Date.now();
@@ -127,7 +127,7 @@ export async function checkAcceptances(): Promise<boolean> {
                 OR EXISTS (SELECT 1 FROM invoices WHERE status = 'sent' AND sent_at > now() - interval '60 minutes') AS recent`,
       [lastCheck]).catch(() => ({ rows: [{ now: false, recent: false }] }));
     hurry = rows[0].now;
-    if (rows[0].recent && Date.now() - lastCheck >= 45_000) hurry = true;
+    if (rows[0].recent && Date.now() - lastCheck >= 30_000) hurry = true;
   }
   if (!hurry && Date.now() - lastCheck < config.acceptCheckMs) return false;
   hurry = false;
@@ -168,11 +168,14 @@ export async function checkAcceptances(): Promise<boolean> {
       }
       if (myInv.length) {
         const rows = await readInvoiceRows(page);
+        // Lets the app say "last checked …" (the column is new: an older database just skips this).
+        await db().query(`UPDATE invoices SET checked_at = now() WHERE id = ANY($1::uuid[])`, [myInv.map((r) => r.id)]).catch(() => {});
         const claimed = new Set<string>();
         for (const r of myInv) {
           // Prefer Clover's invoice number; otherwise customer + amount (oldest unclaimed match).
+          // A paid invoice may now show a higher total (the customer added a tip), so paid rows up to double still match.
           const row = (r.num && rows.find((x) => x.number === r.num))
-            || matchInvoiceRows(rows, r.customer, r.total_cents).filter((x) => !claimed.has(x.number || x.reference)).pop();
+            || matchInvoiceRows(rows, r.customer, r.total_cents, { allowTip: true }).filter((x) => !claimed.has(x.number || x.reference)).pop();
           if (!row) continue;
           claimed.add(row.number || row.reference);
           if (!r.num && row.number) await db().query(`UPDATE invoices SET clover_invoice_number = $2 WHERE id = $1`, [r.id, row.number]);
@@ -181,7 +184,9 @@ export async function checkAcceptances(): Promise<boolean> {
             `UPDATE invoices SET status = 'paid', paid_at = now(), updated_at = now() WHERE id = $1 AND status = 'sent'`, [r.id]
           );
           if (!upd.rowCount) continue;
-          await logEvent(r.estimate_id, "invoice_paid", { kind: r.kind, total: r.total_cents, cloverNumber: row.number });
+          const paidTotal = row.totalCents ?? r.total_cents;
+          await db().query(`UPDATE invoices SET paid_total_cents = $2 WHERE id = $1`, [r.id, paidTotal]).catch(() => {});
+          await logEvent(r.estimate_id, "invoice_paid", { kind: r.kind, total: r.total_cents, paidTotal, tip: Math.max(0, paidTotal - r.total_cents), cloverNumber: row.number });
           if (r.kind === "deposit") await planInstall(r.estimate_id, new Date());
         }
       }

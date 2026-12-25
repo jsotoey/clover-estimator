@@ -28,14 +28,20 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const inv = sentForReal
     ? (await db().query(
-        `SELECT kind, status, total_cents, pay_link, error, clover_invoice_number, updated_at, paid_at FROM invoices WHERE estimate_id = $1 ORDER BY kind DESC`, [id]
-      )).rows.map((r) => ({ kind: r.kind, status: r.status, totalCents: r.total_cents, payLink: r.pay_link, error: r.error, number: r.clover_invoice_number, updatedAt: r.updated_at, paidAt: r.paid_at }))
+        `SELECT i.kind, i.status, i.total_cents, i.pay_link, i.error, i.clover_invoice_number, i.updated_at, i.paid_at,
+                to_jsonb(i) ->> 'checked_at' AS checked_at, to_jsonb(i) ->> 'paid_total_cents' AS paid_total_cents
+         FROM invoices i WHERE i.estimate_id = $1 ORDER BY i.kind DESC`, [id]
+      )).rows.map((r) => ({ kind: r.kind, status: r.status, totalCents: r.total_cents, payLink: r.pay_link, error: r.error, number: r.clover_invoice_number, updatedAt: r.updated_at, paidAt: r.paid_at,
+        checkedAt: r.checked_at ?? null, paidTotalCents: r.paid_total_cents == null ? null : Number(r.paid_total_cents) }))
     : [];
-  const meta = await db().query<{ accepted_at: string | null; sent_at: string | null }>(`SELECT accepted_at, sent_at FROM estimates WHERE id = $1`, [id]);
+  const meta = await db().query<{ accepted_at: string | null; sent_at: string | null; checked_at: string | null }>(`SELECT accepted_at, sent_at, checked_at FROM estimates WHERE id = $1`, [id]);
+  // When the bot last looked at Clover for this job: the newest of the estimate's own check and its invoices'.
+  const checkedAt = [meta.rows[0]?.checked_at, ...inv.map((i) => i.checkedAt)].filter((x): x is string => !!x).sort().pop() ?? null;
   return Response.json({
     sentForReal,
     acceptedAt: meta.rows[0]?.accepted_at ?? null,
     sentAt: meta.rows[0]?.sent_at ?? null,
+    checkedAt,
     invoices: inv,
     install: (await db().query(
       `SELECT i.install_date::text AS "date", i.earliest_date::text AS "earliest", i.status, i.materials, i.error, c.name AS crew

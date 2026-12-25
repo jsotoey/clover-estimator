@@ -28,6 +28,8 @@ ALTER TABLE invoices ADD CONSTRAINT invoices_status_check
   CHECK (status IN ('waiting','approved','sending','sent','failed','paid_in_person','paid'));
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS paid_at timestamptz;
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS sent_at timestamptz;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS checked_at timestamptz;        -- when the bot last looked at Clover for this invoice
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS paid_total_cents integer;      -- what Clover says was paid (can be more than the invoice: a tip)
 
 -- Per-store install workflow: deposit message, default material lead time, suppliers and crews.
 ALTER TABLE merchants ADD COLUMN IF NOT EXISTS deposit_note text;          -- shown on the deposit invoice
