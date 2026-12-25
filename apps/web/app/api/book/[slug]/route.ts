@@ -17,7 +17,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
   if (!store) return Response.json({ error: "Online booking isn't available for this business." }, { status: 404 });
   const s = store.settings;
   return Response.json({
-    name: store.name, service: s.service, phone: s.phone, minutes: s.minutes, projectTypes: s.projectTypes,
+    name: store.name, service: s.service, phone: s.phone, changeHours: s.changeHours, website: s.websiteUrl, minutes: s.minutes, projectTypes: s.projectTypes,
     days: openSlots(s, Date.now(), await busyTimes(store.id)),
   }, { headers: { "cache-control": "no-store" } });
 }

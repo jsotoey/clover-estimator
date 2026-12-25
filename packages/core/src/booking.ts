@@ -34,6 +34,9 @@ export interface BookingSettings {
   busyCalendars: string[];    // the shop's own calendars (e.g. jobs and installs): anything on them blocks booking times. Needs at least "free/busy" sharing with our Google account
   theme: "default" | "glass"; // "glass" = the Leal Glass website look (Inter, ink + glass blue)
   mailFrom: string | null;    // sender for this store's emails, e.g. "Leal Glass & Mirror <bookings@lealglassco.com>"
+  signature: string | null;   // sign-off at the bottom of customer emails and drafted messages (editable in the app)
+  changeHours: number;        // customers can cancel or move a visit themselves until this many hours before it; after that they call or text
+  websiteUrl: string | null;  // the shop's website, linked in emails and calendar entries
 }
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -61,6 +64,9 @@ export const DEFAULT_BOOKING: BookingSettings = {
   busyCalendars: [],
   theme: "default",
   mailFrom: null,
+  signature: null,
+  changeHours: 24,
+  websiteUrl: null,
 };
 
 /** Keep only well-formed shares (a real-looking email and a known role), one per email, at most 20. */
@@ -124,6 +130,9 @@ export function bookingSettings(raw: unknown): BookingSettings {
     calendarName: typeof r.calendarName === "string" && r.calendarName.trim() ? r.calendarName.trim().slice(0, 80) : null,
     calendarShares: cleanShares(r.calendarShares),
     busyCalendars: cleanCalendarIds(r.busyCalendars),
+    signature: typeof r.signature === "string" && r.signature.trim() ? r.signature.replace(/\r/g, "").trim().slice(0, 500) : null,
+    changeHours: num(r.changeHours, DEFAULT_BOOKING.changeHours, 0, 168),
+    websiteUrl: typeof r.websiteUrl === "string" && /^https:\/\/[^\s]+\.[^\s]+$/.test(r.websiteUrl.trim()) ? r.websiteUrl.trim().slice(0, 200) : null,
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };
 }
@@ -297,4 +306,14 @@ export function visitNote(b: BookingRequest, photos: number): string {
   const room = 200 - head.length;
   const det = b.details.trim().replace(/\s+/g, " ");
   return head + (det.length > room ? det.slice(0, Math.max(0, room - 1)) + "…" : det);
+}
+
+
+/**
+ * Can the customer cancel or move this visit themselves? Yes until `changeHours` before it starts.
+ * After that (or once it has started) they are told to call or text, because the crew is already planning the day.
+ */
+export function changeWindow(startMs: number, now: number, changeHours: number): { selfServe: boolean; hoursLeft: number } {
+  const hoursLeft = (startMs - now) / 3600_000;
+  return { selfServe: hoursLeft >= changeHours, hoursLeft };
 }

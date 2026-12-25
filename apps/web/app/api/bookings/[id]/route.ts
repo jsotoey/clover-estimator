@@ -1,4 +1,6 @@
-import { bookingSettings, fitsHours, openSlots, visitLength, zonedClock, zonedInstant } from "@ce/core";
+import { bookingSettings, fitsHours, openSlots, visitLength, zonedInstant } from "@ce/core";
+import { cancelVisit, loadVisit, moveVisit } from "@/lib/visitChange";
+import { publicOrigin } from "@/lib/origin";
 import { db } from "@/lib/db";
 import { busyTimes } from "@/lib/booking";
 import { getSession, unauthorized } from "@/lib/session";
@@ -23,7 +25,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
 /**
  * retry       putting it on the Clover calendar failed: try again
- * cancel      free the time on the booking page (doesn't touch Clover: remove it there too if it was booked)
+ * cancel      free the time; Google-calendar stores also delete the calendar entry and email the customer (Clover stores: remove it there too)
  * reschedule  move it to { start } (ISO) or { date: "YYYY-MM-DD", time: "HH:MM" } in the store's time zone.
  *             The shop can pick any time; it only has to not overlap another visit. A visit already on the
  *             Clover calendar has to be moved there too (the customer gets Clover's update from that).
@@ -53,42 +55,23 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!fitsHours(settings, start))
       return Response.json({ error: `A ${visitLength(settings)}-minute visit then would run past the visit hours, and Clover won't save it. Pick an earlier time.` }, { status: 400 });
 
-    const client = await db().connect();
-    try {
-      await client.query("BEGIN");
-      await client.query(`SELECT pg_advisory_xact_lock(91000000 + $1)`, [s.merchant.id]);
-      const { rows } = await client.query<{ status: string; minutes: number; buffer_minutes: number }>(
-        `SELECT status, minutes, buffer_minutes FROM bookings WHERE id = $1 AND merchant_id = $2 FOR UPDATE`, [id, s.merchant.id]);
-      const v = rows[0];
-      if (!v || v.status === "cancelled" || v.status === "booking") {
-        await client.query("ROLLBACK");
-        return Response.json({ error: "That visit can't be moved right now." }, { status: 400 });
-      }
-      const end = start + (v.minutes + v.buffer_minutes) * 60_000;
-      const clash = (await busyTimes(s.merchant.id, client, id)).some((b) => start < b.start + (b.minutes + b.bufferMinutes) * 60_000 && b.start < end);
-      if (clash) {
-        await client.query("ROLLBACK");
-        return Response.json({ error: "That time overlaps another visit (including drive time). Pick another." }, { status: 409 });
-      }
-      const onClover = v.status === "booked";
-      await client.query(
-        `UPDATE bookings SET starts_at = $3, updated_at = now(), error = $4 WHERE id = $1 AND merchant_id = $2`,
-        [id, s.merchant.id, new Date(start).toISOString(),
-         onClover ? "Moved in the app. Move it on the Clover calendar too, so the customer gets the new time." : null]);
-      await client.query("COMMIT");
-      return Response.json({ ok: true, onClover, label: zonedClock(start, settings.timeZone) });
-    } catch (e) {
-      await client.query("ROLLBACK").catch(() => {});
-      if ((e as { code?: string }).code === "23505") return Response.json({ error: "Another visit starts at that exact time." }, { status: 409 });
-      throw e;
-    } finally {
-      client.release();
-    }
+    const v = await loadVisit(id, s.merchant.id);
+    if (!v) return Response.json({ error: "Not found" }, { status: 404 });
+    // The shop can pick any time; it only has to not overlap another visit. Google stores move the calendar entry and email the customer.
+    const r = await moveVisit(v, start, { by: "shop", origin: publicOrigin(req) });
+    if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
+    return Response.json({ ok: true, onClover: v.status === "booked" && !settings.googleCalendarId, label: r.label, emailed: r.emailed, calendarNote: r.calendarNote ?? null });
+  }
+
+  if (action === "cancel") {
+    const v = await loadVisit(id, s.merchant.id);
+    if (!v) return Response.json({ error: "Not found" }, { status: 404 });
+    const r = await cancelVisit(v, { by: "shop", origin: publicOrigin(req) });
+    return r.ok ? Response.json({ ok: true, status: "cancelled", emailed: r.emailed, calendarNote: r.calendarNote ?? null }) : Response.json({ error: r.error }, { status: r.status });
   }
 
   const sql =
     action === "retry" ? `UPDATE bookings SET status = 'to_book', error = NULL, updated_at = now() WHERE id = $1 AND merchant_id = $2 AND status IN ('failed','test_run') RETURNING status`
-    : action === "cancel" ? `UPDATE bookings SET status = 'cancelled', updated_at = now() WHERE id = $1 AND merchant_id = $2 AND status <> 'booking' RETURNING status`
     : null;
   if (!sql) return Response.json({ error: "Unknown action" }, { status: 400 });
   const r = await db().query(sql, [id, s.merchant.id]);

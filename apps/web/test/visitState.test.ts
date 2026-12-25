@@ -21,3 +21,12 @@ describe("visit state", () => {
     expect(visitState({ ...v, status: "cancelled" }, at("2026-12-02T20:00:00Z")).needsYou).toBe(false);
   });
 });
+
+describe("wording for Google-calendar stores", () => {
+  it("never says Clover", () => {
+    const v = { starts_at: "2026-12-02T15:00:00Z", minutes: 30, status: "booked" };
+    expect(visitState(v, Date.parse("2026-12-02T14:00:00Z"), "google").label).toBe("On your calendar");
+    expect(visitState({ ...v, status: "failed" }, Date.parse("2026-12-02T14:00:00Z"), "google").label).toBe("Not on your calendar");
+  });
+});
+

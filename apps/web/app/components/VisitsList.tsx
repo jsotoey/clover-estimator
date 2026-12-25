@@ -1,6 +1,7 @@
 "use client";
 import { visitState } from "@/lib/visitState";
 import { useEffect, useMemo, useState } from "react";
+import MessageSettings from "./MessageSettings";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, btnPrimary, type Tone } from "./ui";
 
 interface Visit {
@@ -39,6 +40,8 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   const [visits, setVisits] = useState<Visit[] | null>(null);
   const [installs, setInstalls] = useState<Install[]>([]);
   const [url, setUrl] = useState<string | null>(null);
+  const [calendar, setCalendar] = useState<"google" | "clover">("clover");
+  const [signature, setSignature] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [view, setView] = useState<View>("calendar");
@@ -57,6 +60,8 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     setVisits(j.bookings);
     setInstalls(j.installs ?? []);
     setUrl(j.bookingUrl);
+    setCalendar(j.calendar === "google" ? "google" : "clover");
+    setSignature(j.signature ?? null);
   }
   useEffect(() => {
     load();
@@ -72,10 +77,10 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   }
 
   async function act(id: string, action: "retry" | "cancel") {
-    if (action === "cancel" && !confirm("Cancel this visit? This frees the time on your booking page. If it's on the Clover calendar, remove it there too.")) return;
+    if (action === "cancel" && !confirm(calendar === "google" ? "Cancel this visit? It comes off your calendar, the time reopens on your booking page, and the customer is emailed." : "Cancel this visit? This frees the time on your booking page. If it's on the Clover calendar, remove it there too.")) return;
     const r = await fetch(`/api/bookings/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
     const j = await r.json().catch(() => ({}));
-    setMsg(r.ok ? (action === "retry" ? "Trying again…" : "Visit cancelled.") : j.error ?? "That didn't work.");
+    setMsg(r.ok ? (action === "retry" ? "Trying again…" : `Visit cancelled.${j.emailed ? " The customer was emailed." : ""}${j.calendarNote ? ` ${j.calendarNote}` : ""}`) : j.error ?? "That didn't work.");
     load();
   }
 
@@ -121,10 +126,10 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         <p className="text-muted">{v.phone} · {v.email}</p>
         {v.error && <p className="rounded-xl bg-bad-soft p-2.5 text-bad">{v.error}</p>}
         {moving === v.id ? (
-          <Reschedule visit={v} store={businessName} onDone={(m) => { setMoving(null); if (m) setMsg(m); load(); }} />
+          <Reschedule visit={v} store={businessName} signature={signature} onDone={(m) => { setMoving(null); if (m) setMsg(m); load(); }} />
         ) : (
           (() => {
-            const st = visitState(v);
+            const st = visitState(v, Date.now(), calendar);
             return (
               <div className="grid grid-cols-2 gap-2">
                 {(v.status === "failed" || v.status === "test_run") && !st.past && <button className={`${btnSecondary} col-span-2`} onClick={() => act(v.id, "retry")}>Try again</button>}
@@ -150,7 +155,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   };
 
   const row = (v: Visit, timeOnly = false) => {
-    const st = visitState(v);
+    const st = visitState(v, Date.now(), calendar);
     const tone: Tone = st.tone === "info" ? "plain" : st.tone;
     const tag = st.label;
     const isOpen = open === v.id;
@@ -237,7 +242,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
             const chips = [
               ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#C43A31] text-white" : "bg-[#2B5FA8] text-white" })),
               ...dv.map((v) => {
-                const t = visitState(v).tone;
+                const t = visitState(v, Date.now(), calendar).tone;
                 const cls = t === "bad" ? "bg-[#C43A31] text-white" : t === "plain" ? "bg-[#DEDBD2] text-ink" : t === "warn" ? "bg-[#F2B33D] text-ink" : t === "info" ? "bg-[#2B5FA8] text-white" : "bg-brand text-white";
                 return { key: v.id, text: firstName(v), cls };
               }),
@@ -256,7 +261,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         <div className="flex flex-wrap gap-x-3 gap-y-1 px-1.5 pb-0.5 pt-2 text-[11px] font-semibold text-muted">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-brand" />Visit</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#2B5FA8]" />Install</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#C43A31]" />Not on Clover</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#C43A31]" />{calendar === "google" ? "Not on calendar" : "Not on Clover"}</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#DEDBD2]" />Done</span>
         </div>
       </div>
@@ -293,6 +298,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
           </div>
         </div>
         {!url && visits && <p className="text-sm text-muted">Online booking is off for this store.</p>}
+        <MessageSettings onSaved={(sig) => setSignature(sig)} />
 
         {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
         {!visits && <p className="text-sm text-muted">Loading…</p>}
@@ -323,7 +329,7 @@ function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () =
   );
 }
 
-function Reschedule({ visit, store, onDone }: { visit: Visit; store: string; onDone: (msg?: string) => void }) {
+function Reschedule({ visit, store, signature, onDone }: { visit: Visit; store: string; signature: string | null; onDone: (msg?: string) => void }) {
   const [days, setDays] = useState<DaySlots[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [other, setOther] = useState(false);
@@ -334,7 +340,7 @@ function Reschedule({ visit, store, onDone }: { visit: Visit; store: string; onD
   // Step 2: confirm the new time. Step 3: all set, and tell the customer.
   const [pick, setPick] = useState<{ body: Record<string, string>; when: string } | null>(null);
   const [checked, setChecked] = useState(false);
-  const [done, setDone] = useState<{ when: string; onClover: boolean } | null>(null);
+  const [done, setDone] = useState<{ when: string; onClover: boolean; emailed: boolean; calendarNote: string | null } | null>(null);
 
   useEffect(() => {
     fetch(`/api/bookings/${visit.id}`, { cache: "no-store" }).then((r) => r.json()).then((j) => {
@@ -351,13 +357,13 @@ function Reschedule({ visit, store, onDone }: { visit: Visit; store: string; onD
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setErr(j.error ?? "That didn't work."); setPick(null); return; }
-    setDone({ when: pick.when, onClover: !!j.onClover });
+    setDone({ when: pick.when, onClover: !!j.onClover, emailed: !!j.emailed, calendarNote: j.calendarNote ?? null });
     setPick(null);
   }
 
   const slots = days?.find((d) => d.date === day)?.slots ?? [];
   const name = `${visit.first_name} ${visit.last_name}`.replace(/\s+TEST$/i, "");
-  const note = done ? `Hi ${visit.first_name.replace(/^TEST\s+/i, "")}, this is ${store}. Your free measure and estimate is now ${done.when}. Reply here if that time doesn't work. Thank you!` : "";
+  const note = done ? `Hi ${visit.first_name.replace(/^TEST\s+/i, "")}, this is ${store}. Your free measure and estimate is now ${done.when}. Reply here if that time doesn't work.${signature ? `\n\n${signature}` : " Thank you!"}` : "";
   const digits = visit.phone.replace(/\D/g, "");
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-[#F3F1EC] p-3">
@@ -423,14 +429,23 @@ function Reschedule({ visit, store, onDone }: { visit: Visit; store: string; onD
               <p className="text-[15px] text-muted">{name} is now {done.when}.</p>
             </div>
           </div>
-          <div className="flex flex-col gap-2 rounded-2xl bg-warn-soft p-4 text-[14px] text-warn">
-            <p className="font-semibold">The customer hasn&apos;t been told yet.</p>
-            <p>Send them the new time now. It opens your phone&apos;s Messages or Mail with the note written for you.</p>
-            {done.onClover && <p>Also move it on the Clover calendar so Clover&apos;s reminder has the right time.</p>}
-          </div>
+          {done.emailed ? (
+            <div className="flex flex-col gap-1 rounded-2xl bg-brand-soft p-4 text-[14px] text-brand-dark">
+              <p className="font-semibold">The customer was emailed the new time.</p>
+              <p>The email has the updated calendar entry and their link to cancel or reschedule.</p>
+              {done.calendarNote && <p className="text-warn">{done.calendarNote}</p>}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-2xl bg-warn-soft p-4 text-[14px] text-warn">
+              <p className="font-semibold">The customer hasn&apos;t been told yet.</p>
+              <p>We couldn&apos;t email them. Send the new time now. It opens your phone&apos;s Messages or Mail with the note written for you.</p>
+              {done.onClover && <p>Also move it on the Clover calendar so Clover&apos;s reminder has the right time.</p>}
+              {done.calendarNote && <p>{done.calendarNote}</p>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
-            <a href={`sms:${digits}?&body=${encodeURIComponent(note)}`} className={btnPrimary}>Text them</a>
-            <a href={`mailto:${visit.email}?subject=${encodeURIComponent(`Your visit is now ${done.when}`)}&body=${encodeURIComponent(note)}`} className={btnSecondary}>Email them</a>
+            <a href={`sms:${digits}?&body=${encodeURIComponent(note)}`} className={done.emailed ? btnSecondary : btnPrimary}>Also text them</a>
+            <a href={`mailto:${visit.email}?subject=${encodeURIComponent(`Your visit is now ${done.when}`)}&body=${encodeURIComponent(note)}`} className={btnSecondary}>{done.emailed ? "Also email" : "Email them"}</a>
           </div>
           <button onClick={() => onDone("Moved.")} className="text-[15px] font-semibold text-muted">Done</button>
         </Sheet>

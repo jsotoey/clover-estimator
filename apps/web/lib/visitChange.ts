@@ -1,0 +1,102 @@
+import { bookingSettings, customerCancelled, customerConfirmation, fitsHours, fullAddress, shopChangeNotice, visitLength, zonedClock, type BookingSettings } from "@ce/core";
+import { db } from "@/lib/db";
+import { busyTimes } from "@/lib/booking";
+import { deleteVisitEvent, googleConfigured, moveVisitEvent } from "@/lib/gcal";
+import { sendEmail, senderFor } from "@/lib/mail";
+
+/**
+ * Moving or cancelling a visit, one way for everyone: the shop in the app and the customer from their email link.
+ * Updates the booking, the Google Calendar entry (for Google stores), and emails the customer (and the shop when the customer did it).
+ */
+export interface VisitRow {
+  id: string; merchant_id: number; status: string; starts_at: Date; minutes: number; buffer_minutes: number; gcal_event_id: string | null;
+  first_name: string; last_name: string; email: string; phone: string; street: string; unit: string | null; city: string; zip: string;
+  project_type: string; details: string; slug: string; name: string; booking: unknown;
+}
+export type ChangeResult = { ok: true; label: string; emailed: boolean; calendarNote?: string } | { ok: false; status: number; error: string };
+type By = "shop" | "customer";
+
+export async function loadVisit(id: string, merchantId?: number): Promise<VisitRow | null> {
+  const { rows } = await db().query<VisitRow>(
+    `SELECT b.id, b.merchant_id, b.status, b.starts_at, b.minutes, b.buffer_minutes, to_jsonb(b) ->> 'gcal_event_id' AS gcal_event_id,
+            b.first_name, b.last_name, b.email, b.phone, b.street, b.unit, b.city, b.zip, b.project_type, b.details, m.slug, m.name, m.booking
+       FROM bookings b JOIN merchants m ON m.id = b.merchant_id WHERE b.id = $1 AND ($2::int IS NULL OR b.merchant_id = $2)`, [id, merchantId ?? null]);
+  return rows[0] ?? null;
+}
+
+const addr = (v: VisitRow) => fullAddress({ street: v.street, unit: v.unit ?? undefined, city: v.city, zip: v.zip });
+export const manageUrl = (origin: string | null, id: string) => (origin ? `${origin}/manage/${id}` : undefined);
+const onGoogle = (v: VisitRow, s: BookingSettings) => !!s.googleCalendarId && googleConfigured() && !!v.gcal_event_id;
+
+export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origin: string | null; minNoticeMs?: number }): Promise<ChangeResult> {
+  const s = bookingSettings(v.booking);
+  if (v.status === "cancelled" || v.status === "booking") return { ok: false, status: 400, error: "That visit can't be moved right now." };
+  if (startMs < Date.now()) return { ok: false, status: 400, error: "That time has already passed." };
+  if (!fitsHours(s, startMs)) return { ok: false, status: 400, error: `A ${visitLength(s)}-minute visit then would run past the visit hours. Pick an earlier time.` };
+  const oldIso = new Date(v.starts_at).toISOString();
+  const client = await db().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(91000000 + $1)`, [v.merchant_id]);
+    const cur = await client.query<{ status: string }>(`SELECT status FROM bookings WHERE id = $1 FOR UPDATE`, [v.id]);
+    if (!cur.rows[0] || cur.rows[0].status === "cancelled") { await client.query("ROLLBACK"); return { ok: false, status: 400, error: "That visit was already cancelled." }; }
+    const end = startMs + (v.minutes + v.buffer_minutes) * 60_000;
+    const clash = (await busyTimes(v.merchant_id, client, v.id)).some((b) => startMs < b.start + (b.minutes + b.bufferMinutes) * 60_000 && b.start < end);
+    if (clash) { await client.query("ROLLBACK"); return { ok: false, status: 409, error: "That time was just taken (it includes drive time). Pick another." }; }
+    await client.query(`UPDATE bookings SET starts_at = $2, updated_at = now(), error = NULL WHERE id = $1`, [v.id, new Date(startMs).toISOString()]);
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    if ((e as { code?: string }).code === "23505") return { ok: false, status: 409, error: "Another visit starts at that exact time." };
+    throw e;
+  } finally { client.release(); }
+
+  const newIso = new Date(startMs).toISOString();
+  let calendarNote: string | undefined;
+  if (onGoogle(v, s)) {
+    try { await moveVisitEvent(s.googleCalendarId!, v.gcal_event_id!, { start: newIso, minutes: v.minutes, timeZone: s.timeZone }); }
+    catch (e) {
+      calendarNote = `Moved in the app, but the Google Calendar entry didn't move: ${e instanceof Error ? e.message : String(e)}. Move it there too.`;
+      await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
+    }
+  } else if (v.status === "booked" && !s.googleCalendarId) {
+    calendarNote = "Moved in the app. Move it on the Clover calendar too.";
+    await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
+  }
+
+  const from = senderFor(v.name, s.mailFrom);
+  const mail = await sendEmail(customerConfirmation({
+    id: v.id, storeName: v.name, s, variant: "moved", manageUrl: manageUrl(o.origin, v.id), sequence: Math.floor(Date.now() / 60_000),
+    b: { firstName: v.first_name, lastName: v.last_name, email: v.email, phone: v.phone, street: v.street, unit: v.unit ?? undefined, city: v.city, zip: v.zip, projectType: v.project_type, details: v.details, start: newIso },
+  }), from);
+  if (o.by === "customer") {
+    const n = shopChangeNotice({ storeName: v.name, s, who: `${v.first_name} ${v.last_name}`.trim(), phone: v.phone, kind: "moved", oldStart: oldIso, newStart: newIso, appUrl: `${o.origin ?? ""}/visits` });
+    if (n) await sendEmail(n, from);
+  }
+  await db().query(`INSERT INTO events (type, detail) VALUES ('visit_moved', $1)`, [JSON.stringify({ booking: v.id, by: o.by, from: oldIso, to: newIso, email: mail })]).catch(() => {});
+  return { ok: true, label: zonedClock(startMs, s.timeZone), emailed: mail.sent, calendarNote };
+}
+
+export async function cancelVisit(v: VisitRow, o: { by: By; origin: string | null }): Promise<ChangeResult> {
+  const s = bookingSettings(v.booking);
+  if (v.status === "booking") return { ok: false, status: 400, error: "That visit can't be changed right now." };
+  if (v.status === "cancelled") return { ok: true, label: "", emailed: false };
+  await db().query(`UPDATE bookings SET status = 'cancelled', updated_at = now(), error = NULL WHERE id = $1`, [v.id]);
+  let calendarNote: string | undefined;
+  if (onGoogle(v, s)) {
+    try { await deleteVisitEvent(s.googleCalendarId!, v.gcal_event_id!); }
+    catch (e) { calendarNote = `Cancelled in the app, but the Google Calendar entry is still there: ${e instanceof Error ? e.message : String(e)}. Delete it there too.`; await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {}); }
+  } else if (v.status === "booked" && !s.googleCalendarId) calendarNote = "Cancelled in the app. Remove it from the Clover calendar too.";
+  const iso = new Date(v.starts_at).toISOString();
+  const from = senderFor(v.name, s.mailFrom);
+  const mail = await sendEmail(customerCancelled({
+    id: v.id, storeName: v.name, s, firstName: v.first_name, email: v.email, startIso: iso, address: addr(v),
+    bookUrl: o.origin ? `${o.origin}/book/${v.slug}` : undefined, sequence: Math.floor(Date.now() / 60_000),
+  }), from);
+  if (o.by === "customer") {
+    const n = shopChangeNotice({ storeName: v.name, s, who: `${v.first_name} ${v.last_name}`.trim(), phone: v.phone, kind: "cancelled", oldStart: iso, appUrl: `${o.origin ?? ""}/visits` });
+    if (n) await sendEmail(n, from);
+  }
+  await db().query(`INSERT INTO events (type, detail) VALUES ('visit_cancelled', $1)`, [JSON.stringify({ booking: v.id, by: o.by, email: mail })]).catch(() => {});
+  return { ok: true, label: "", emailed: mail.sent, calendarNote };
+}

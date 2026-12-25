@@ -167,3 +167,30 @@ export async function watchCalendar(calendarId: string, o: { channelId: string; 
   const exp = Number(j.expiration);
   return { expires: new Date(Number.isFinite(exp) && exp > 0 ? exp : Date.now() + 6 * 864e5) };
 }
+
+/** Move a visit on the calendar (the customer or the shop picked a new time). */
+export async function moveVisitEvent(calendarId: string, eventId: string, o: { start: string; minutes: number; timeZone: string }): Promise<void> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const end = new Date(Date.parse(o.start) + o.minutes * 60_000).toISOString();
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${await accessToken(k)}`, "content-type": "application/json" },
+    body: JSON.stringify({ start: { dateTime: new Date(o.start).toISOString(), timeZone: o.timeZone }, end: { dateTime: end, timeZone: o.timeZone } }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: { message?: string } };
+    throw new Error(`Google Calendar ${r.status}: ${j.error?.message ?? "error"}`);
+  }
+}
+
+/** Take a visit off the calendar. Already gone (404/410) counts as done. */
+export async function deleteVisitEvent(calendarId: string, eventId: string): Promise<void> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+    method: "DELETE", headers: { authorization: `Bearer ${await accessToken(k)}` }, signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google Calendar ${r.status}`);
+}

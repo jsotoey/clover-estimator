@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { calendarLinks, checkBookingRequest, visitIcs, type DaySlots } from "@ce/core";
+import { calendarLinks, checkBookingRequest, icsNote, visitIcs, type DaySlots } from "@ce/core";
 import { toCloverJpeg } from "@/lib/photos";
 
-interface Info { name: string; service: string; phone: string | null; minutes: number; projectTypes: string[]; days: DaySlots[] }
-interface Done { id: string; date: string; time: string; minutes: number; emailed: boolean; start: string }
+interface Info { name: string; service: string; phone: string | null; changeHours?: number; website?: string | null; minutes: number; projectTypes: string[]; days: DaySlots[] }
+interface Done { manageUrl?: string; id: string; date: string; time: string; minutes: number; emailed: boolean; start: string }
 interface Photo { file: File; url: string }
 
 const dayFmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
@@ -118,7 +118,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
         if (r.status === 409) { setStart(""); load(); }
         return;
       }
-      setDone({ id: j.id ?? "visit", date: j.date, time: j.time, minutes: j.minutes, emailed: !!j.emailed, start });
+      setDone({ manageUrl: j.manageUrl, id: j.id ?? "visit", date: j.date, time: j.time, minutes: j.minutes, emailed: !!j.emailed, start });
       window.scrollTo({ top: 0 });
     } catch {
       setErr("Couldn't reach us. Check your connection and try again.");
@@ -130,7 +130,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   function calendarFile() {
     if (!done) return;
     const ics = visitIcs({ id: done.id, startIso: done.start, minutes: done.minutes, storeName: name,
-      address: `${f.street}${f.unit ? `, ${f.unit}` : ""}, ${f.city} ${f.zip}`, phone: info?.phone ?? null });
+      address: `${f.street}${f.unit ? `, ${f.unit}` : ""}, ${f.city} ${f.zip}`, phone: info?.phone ?? null, manageUrl: done.manageUrl, websiteUrl: info?.website ?? null });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
     a.download = "visit.ics";
@@ -180,7 +180,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                 {(() => {
                   const address = `${f.street}${f.unit ? `, ${f.unit}` : ""}, ${f.city} ${f.zip}`;
                   const links = calendarLinks({ startIso: done.start, minutes: done.minutes, title: `${name}: free measure`, address,
-                    details: `${name} is coming to measure (${f.projectType}).${info?.phone ? ` To change it, call or text ${info.phone}.` : ""}` });
+                    details: `${icsNote({ storeName: name, phone: info?.phone ?? null, manageUrl: done.manageUrl, websiteUrl: info?.website ?? null, changeHours: info?.changeHours })}\nProject: ${f.projectType}` });
                   const cls = "flex h-12 items-center justify-center gap-2 rounded-xl border border-edge bg-white px-3 text-sm font-semibold transition hover:border-[var(--accent)]";
                   return (
                     <>
@@ -211,7 +211,9 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
               </ol>
             </div>
             <p className="mt-5 text-sm text-muted">
-              Need to change it? {info?.phone ? <>Call or text <a className="font-semibold text-[var(--accent)] underline" href={`tel:${digits(info.phone)}`}>{info.phone}</a>.</> : `Contact ${name}.`}
+              Need to change it?{" "}
+              {done.manageUrl && <><a className="font-semibold text-[var(--accent)] underline" href={done.manageUrl}>Cancel or reschedule online</a> up to {info?.changeHours ?? 24} hours before the visit. Within {info?.changeHours ?? 24} hours, </>}
+              {info?.phone ? <>{done.manageUrl ? "call or text" : "Call or text"} <a className="font-semibold text-[var(--accent)] underline" href={`tel:${digits(info.phone)}`}>{info.phone}</a>.</> : `Contact ${name}.`}
             </p>
           </div>
         </div>

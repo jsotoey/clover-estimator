@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingSettings, customerConfirmation, shopNotice, visitIcs } from "../src";
+import { bookingSettings, customerConfirmation, shopNotice, visitIcs, signatureText, shopChangeNotice, changeWindow } from "../src";
 
 const s = bookingSettings({ enabled: true, minutes: 30, phone: "(908) 527-8860", notifyEmail: "shop@example.com" });
 const b = {
@@ -47,5 +47,57 @@ describe("calendar links", () => {
     expect(l.google).toContain("location=130+North+Ave%2C+Hillside+07205");
     expect(l.outlook).toContain("startdt=2026-11-26T13%3A15%3A00Z");
     expect(l.outlook).toContain("enddt=2026-11-26T13%3A45%3A00Z");
+  });
+});
+
+describe("self-serve changes, signature and links", () => {
+  const s = bookingSettings({ phone: "(908) 527-8860", notifyEmail: "o@x.com", signature: "Felix\nLeal Glass & Mirror\n(908) 527-8860", websiteUrl: "https://lealglassco.com", changeHours: 24 });
+  const b = { firstName: "Pat", lastName: "Q", email: "p@x.com", phone: "9085550101", street: "1 Main St", city: "Hillside", zip: "07205", projectType: "Mirror", details: "x", start: "2027-01-05T15:00:00.000Z" };
+  const url = "https://app.example/manage/11111111-1111-1111-1111-111111111111";
+
+  it("confirmation carries the manage link, the 24-hour rule, the signature and the website", () => {
+    const e = customerConfirmation({ id: "11111111-1111-1111-1111-111111111111", storeName: "Leal", s, b, manageUrl: url });
+    expect(e.text).toContain(url);
+    expect(e.text).toMatch(/up to 24 hours before/);
+    expect(e.text).toMatch(/Within 24 hours, please call or text \(908\) 527-8860/);
+    expect(e.text).toContain("Felix\nLeal Glass & Mirror");
+    expect(e.html).toContain("lealglassco.com");
+    const ics = atob(e.attachments![0].Content);
+    expect(ics.replace(/\r\n /g, "")).toContain(`URL:${url}`);
+    expect(ics.replace(/\r\n /g, "")).toMatch(/Cancel or reschedule/);
+  });
+  it("without a manage link it still says call or text", () => {
+    const e = customerConfirmation({ id: "i", storeName: "Leal", s, b });
+    expect(e.text).toMatch(/Call or text \(908\) 527-8860/);
+    expect(e.text).not.toContain("manage");
+  });
+  it("calendar buttons link back to the manage page", () => {
+    const e = customerConfirmation({ id: "i", storeName: "Leal", s, b, manageUrl: url });
+    expect(decodeURIComponent(e.text)).toContain("manage/11111111");
+  });
+  it("falls back to the store name when there is no signature", () => {
+    expect(signatureText({ signature: null }, "Leal")).toBe("Leal");
+  });
+  it("tells the shop when a customer changed a visit", () => {
+    const n = shopChangeNotice({ storeName: "Leal", s, who: "Pat Q", phone: "9085550101", kind: "moved", oldStart: b.start, newStart: "2027-01-06T15:00:00.000Z", appUrl: "https://app/visits" })!;
+    expect(n.subject).toMatch(/Pat Q moved their visit/);
+    expect(n.text).toMatch(/Was:.*\nNow:/);
+    expect(shopChangeNotice({ storeName: "Leal", s: bookingSettings({}), who: "x", phone: "1", kind: "cancelled", oldStart: b.start, appUrl: "" })).toBeNull();
+  });
+});
+
+describe("changeWindow and the new settings", () => {
+  it("allows changes until changeHours before, then asks them to call", () => {
+    const start = Date.parse("2027-01-05T15:00:00Z");
+    expect(changeWindow(start, start - 25 * 3600_000, 24).selfServe).toBe(true);
+    expect(changeWindow(start, start - 24 * 3600_000, 24).selfServe).toBe(true);
+    expect(changeWindow(start, start - 23 * 3600_000, 24).selfServe).toBe(false);
+    expect(changeWindow(start, start + 1000, 24).selfServe).toBe(false);
+    expect(changeWindow(start, start - 1000, 0).selfServe).toBe(true);
+  });
+  it("cleans signature, hours and website", () => {
+    expect(bookingSettings({ signature: "  hi\r\nthere  ", changeHours: 9999, websiteUrl: "http://no" })).toMatchObject({ signature: "hi\nthere", changeHours: 168, websiteUrl: null });
+    expect(bookingSettings({}).changeHours).toBe(24);
+    expect(bookingSettings({ signature: "x".repeat(900) }).signature).toHaveLength(500);
   });
 });

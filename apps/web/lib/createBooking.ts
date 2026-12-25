@@ -6,7 +6,7 @@ import { busyTimes, type bookingStore } from "@/lib/booking";
 
 type Store = NonNullable<Awaited<ReturnType<typeof bookingStore>>>;
 export type BookResult =
-  | { ok: true; id: string; emailed: boolean; date: string; time: string; minutes: number }
+  | { ok: true; id: string; emailed: boolean; date: string; time: string; minutes: number; manageUrl?: string }
   | { ok: false; status: number; error: string; problems?: string[] };
 
 /**
@@ -59,16 +59,17 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
         await db().query(`UPDATE bookings SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [id, `Not on the Google Calendar yet: ${e instanceof Error ? e.message : String(e)}`]).catch(() => {});
       }
     }
+    const manage = opts.appOrigin ? `${opts.appOrigin}/manage/${id}` : undefined;
     // Confirmation now (for Clover stores the calendar entry follows from the worker). Failures don't undo the booking.
     const results = await Promise.all([
-      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b }), senderFor(store.name, store.settings.mailFrom)),
+      sendEmail(customerConfirmation({ id, storeName: store.name, s: store.settings, b, manageUrl: manage }), senderFor(store.name, store.settings.mailFrom)),
       ...[shopNotice({ storeName: store.name, s: store.settings, b, photos: opts.photos?.length ?? 0, appUrl: `${opts.appOrigin ?? ""}/visits` })]
         .filter((e) => e !== null).map((e) => sendEmail(e!, senderFor(store.name, store.settings.mailFrom))),
     ]);
     await db().query(`INSERT INTO events (type, detail) VALUES ('booking_emails', $1)`,
       [JSON.stringify({ booking: id, customer: results[0], shop: results[1] ?? null })]).catch(() => {});
     return {
-      ok: true, id, emailed: results[0].sent,
+      ok: true, id, emailed: results[0].sent, manageUrl: manage,
       date: zonedDate(Date.parse(b.start), store.settings.timeZone), time: zonedClock(Date.parse(b.start), store.settings.timeZone),
       minutes: store.settings.minutes,
     };
