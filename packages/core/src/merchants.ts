@@ -132,6 +132,27 @@ CREATE TABLE IF NOT EXISTS worker_heartbeat (
 -- Google Calendar two-way sync (Dec 24): which calendar event is a booking, and where we are in the calendar's change feed.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS gcal_event_id text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS followup_sent_at timestamptz;
+-- Phone receptionist (Dec 25): every call, what it turned into, and the month's minutes.
+CREATE TABLE IF NOT EXISTS calls (
+  id          bigserial PRIMARY KEY,
+  merchant_id integer NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+  call_id     text NOT NULL UNIQUE,
+  from_number text,
+  caller_name text,
+  started_at  timestamptz NOT NULL DEFAULT now(),
+  seconds     integer NOT NULL DEFAULT 0,
+  outcome     text,
+  urgent      boolean NOT NULL DEFAULT false,
+  question    text,
+  booking_id  uuid,
+  summary     text,
+  transcript  text,
+  handled     boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS calls_merchant_idx ON calls (merchant_id, started_at DESC);
+ALTER TABLE merchants ADD COLUMN IF NOT EXISTS call_minutes_plan integer NOT NULL DEFAULT 300;
+ALTER TABLE merchants ADD COLUMN IF NOT EXISTS call_alert_sent text;
 CREATE TABLE IF NOT EXISTS gcal_sync (
   merchant_id     integer PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
   sync_token      text,

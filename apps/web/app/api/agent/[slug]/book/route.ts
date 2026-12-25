@@ -3,6 +3,7 @@ import { bookingStore } from "@/lib/booking";
 import { createBooking } from "@/lib/createBooking";
 import { agentAllowed, agentArgs, say } from "@/lib/agentAuth";
 import { pushAlert } from "@ce/core";
+import { noteCall } from "@/lib/calls";
 
 /**
  * For the phone receptionist: book a visit, with the booking page's exact rules.
@@ -10,7 +11,7 @@ import { pushAlert } from "@ce/core";
  *       project_type (one of the store's types; close matches are accepted), details, start (from availability),
  *       urgent? (true for broken glass / can't wait: still booked at the time chosen, marked URGENT,
  *       and the team gets a phone alert to try for same day).
- * The bot then puts it on the Clover calendar, and Clover emails the customer.
+ * The visit goes on the store's calendar (Google, or Clover through the bot) and the customer gets the confirmation email.
  */
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   const r = await createBooking(store, b, { ip: null, textConsent: false, appOrigin: host ? `https://${host}` : undefined });
   if (!r.ok) return say({ booked: false, problem: r.error, all_problems: r.problems ?? [r.error] }, 200);
+  await noteCall(store.id, s(call.call_id) || null, { fromNumber: callerPhone, callerName: `${b.firstName} ${b.lastName}`.trim(), outcome: urgent ? "urgent" : "booked", urgent, bookingId: r.id });
   const day = new Date(`${r.date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
   if (urgent) {
     // Tell the team right away so someone can try to get there sooner.

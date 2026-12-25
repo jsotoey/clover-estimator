@@ -28,6 +28,13 @@ const clockToMin = (s: string | null) => {
 
 export default function TodayView({ businessName, admin }: { businessName: string; admin: boolean }) {
   const [visits, setVisits] = useState<Visit[] | null>(null);
+  // Phone assistant: shown only once a store has taken a call.
+  const [callInfo, setCallInfo] = useState<{ n: number; todo: number; used: number; plan: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/calls", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j && j.calls.length) setCallInfo({ n: j.calls.length, todo: j.calls.filter((c: { outcome: string | null; handled: boolean }) => (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && !c.handled).length, used: j.usage.used, plan: j.usage.plan });
+    }).catch(() => {});
+  }, []);
   const [installs, setInstalls] = useState<Install[]>([]);
   const [estimates, setEstimates] = useState<RecentItem[] | null>(null);
   const [clover, setClover] = useState<"on" | "off" | "unknown">("unknown");
@@ -142,6 +149,16 @@ export default function TodayView({ businessName, admin }: { businessName: strin
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
             <span className="flex-1 text-[14px] font-semibold leading-snug">{alert}</span>
             <span className="shrink-0 text-[13px] font-bold underline">Fix</span>
+          </a>
+        )}
+
+        {callInfo && (
+          <a href="/calls" className="flex items-center gap-3 rounded-[20px] bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(20,24,27,.08)]">
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold">Calls</span>
+              <span className="block text-[13px] text-muted">{callInfo.todo ? `${callInfo.todo} to call back` : "Nobody waiting"} · {callInfo.used} of {callInfo.plan} min this month</span>
+            </span>
+            <span className="shrink-0 text-[13px] font-bold text-brand">Open</span>
           </a>
         )}
 

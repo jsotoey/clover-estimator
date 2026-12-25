@@ -205,3 +205,16 @@ export function visitFollowUpNotice(o: { storeName: string; s: BookingSettings; 
 <p style="margin:0"><a href="${esc(o.startUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Start the estimate</a></p>`, "Sent by your online booking.");
   return { to: s.notifyEmail, subject: head, text, html };
 }
+
+
+/** The shop has used most (or all) of its call minutes this month. Sent once per month per level. */
+export function callUsageNotice(o: { storeName: string; s: BookingSettings; used: number; plan: number; level: "warn" | "over"; appUrl: string }): Email | null {
+  if (!o.s.notifyEmail) return null;
+  const pct = Math.round((o.used / Math.max(1, o.plan)) * 100);
+  const head = o.level === "over" ? `Your phone assistant is out of minutes this month` : `Your phone assistant has used ${pct}% of this month's minutes`;
+  const line = `${o.used} of ${o.plan} minutes used this month.`;
+  const text = [head, "", line, o.level === "over" ? "Calls past the plan may be billed extra or stop being answered. Reply to this email and we'll sort it out." : "You can see every call, and what was booked, in the app.", o.appUrl].join("\n");
+  const html = layout(head, `<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${esc(line)}</p>
+<p style="margin:0"><a href="${esc(o.appUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">See your calls</a></p>`, "Sent by your phone assistant.");
+  return { to: o.s.notifyEmail, subject: head, text, html };
+}

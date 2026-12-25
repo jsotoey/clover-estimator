@@ -114,3 +114,30 @@ describe("visitFollowUpNotice", () => {
     expect(visitFollowUpNotice({ ...base, s: bookingSettings({}) })).toBeNull();
   });
 });
+
+import { callMinutes, usageOf, secondsFromCall, callUsageNotice } from "../src";
+describe("call minutes and usage", () => {
+  it("counts started minutes", () => {
+    expect(callMinutes(0)).toBe(0);
+    expect(callMinutes(1)).toBe(1);
+    expect(callMinutes(60)).toBe(1);
+    expect(callMinutes(61)).toBe(2);
+  });
+  it("warns at 80% and flags over", () => {
+    expect(usageOf(100, 300).level).toBe("ok");
+    expect(usageOf(240, 300).level).toBe("warn");
+    expect(usageOf(300, 300).level).toBe("over");
+    expect(usageOf(120, 300).left).toBe(180);
+  });
+  it("reads seconds from Retell's call", () => {
+    expect(secondsFromCall({ duration_ms: 90_400 })).toBe(90);
+    expect(secondsFromCall({ start_timestamp: 1000, end_timestamp: 61_000 })).toBe(60);
+    expect(secondsFromCall({})).toBe(0);
+  });
+  it("words the 80% email and skips it without a shop email", () => {
+    const n = callUsageNotice({ storeName: "Leal", s: bookingSettings({ notifyEmail: "shop@x.com" }), used: 240, plan: 300, level: "warn", appUrl: "https://app/calls" })!;
+    expect(n.subject).toContain("80%");
+    expect(n.text).toContain("240 of 300");
+    expect(callUsageNotice({ storeName: "Leal", s: bookingSettings({}), used: 1, plan: 300, level: "warn", appUrl: "" })).toBeNull();
+  });
+});
