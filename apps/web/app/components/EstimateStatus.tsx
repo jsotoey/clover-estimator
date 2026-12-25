@@ -8,7 +8,7 @@ import { whatsNext } from "@/lib/expect";
 export interface InvoiceInfo { kind: "deposit" | "balance"; status: string; totalCents: number; payLink: string | null; error: string | null; updatedAt?: string; paidAt?: string | null; checkedAt?: string | null; paidTotalCents?: number | null }
 export interface InstallInfo { date: string; earliest: string; status: string; materials: string; error: string | null; crew: string | null }
 export interface StatusData {
-  sentForReal?: boolean; checkedAt?: string | null; acceptedAt?: string | null; sentAt?: string | null; invoices?: InvoiceInfo[]; install?: InstallInfo | null;
+  sentForReal?: boolean; installsOn?: boolean; checkedAt?: string | null; acceptedAt?: string | null; sentAt?: string | null; invoices?: InvoiceInfo[]; install?: InstallInfo | null;
   estimate?: { customer?: { name?: string; phone?: string; job_address?: string }; service_date?: string; delivery?: string } | null;
   computed?: { totalCents?: number } | null;
   status: string; signInOpen?: boolean; error: string | null; cloverEstimateNumber: string | null; screenshots: string[];
@@ -299,7 +299,7 @@ export function StatusBody({ id, data }: { id: string; data: StatusData }) {
       name: first, accepted: !!data.acceptedAt, expires: null,
       deposit: fmt(invoices.find((i) => i.kind === "deposit")), balance: fmt(invoices.find((i) => i.kind === "balance")),
       install: inst ? { status: inst.status, date: fmtDay(inst.date), materials: inst.materials } : null,
-      installsOn: invoices.some((i) => i.kind === "deposit"), everyMinutes: 0.5,
+      installsOn: !!data.installsOn && invoices.some((i) => i.kind === "deposit"), everyMinutes: 0.5,
     });
     return (
       <section className={`${card} px-[18px] pb-0.5 pt-[18px]`}>

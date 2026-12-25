@@ -131,6 +131,7 @@ CREATE TABLE IF NOT EXISTS worker_heartbeat (
 );
 -- Google Calendar two-way sync (Dec 24): which calendar event is a booking, and where we are in the calendar's change feed.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS gcal_event_id text;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS followup_sent_at timestamptz;
 CREATE TABLE IF NOT EXISTS gcal_sync (
   merchant_id     integer PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
   sync_token      text,

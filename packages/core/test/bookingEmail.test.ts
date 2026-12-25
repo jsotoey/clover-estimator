@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingSettings, customerConfirmation, shopNotice, visitIcs, signatureText, shopChangeNotice, changeWindow } from "../src";
+import { bookingSettings, customerConfirmation, shopNotice, visitIcs, signatureText, shopChangeNotice, changeWindow, visitFollowUpNotice } from "../src";
 
 const s = bookingSettings({ enabled: true, minutes: 30, phone: "(908) 527-8860", notifyEmail: "shop@example.com" });
 const b = {
@@ -99,5 +99,18 @@ describe("changeWindow and the new settings", () => {
     expect(bookingSettings({ signature: "  hi\r\nthere  ", changeHours: 9999, websiteUrl: "http://no" })).toMatchObject({ signature: "hi\nthere", changeHours: 168, websiteUrl: null });
     expect(bookingSettings({}).changeHours).toBe(24);
     expect(bookingSettings({ signature: "x".repeat(900) }).signature).toHaveLength(500);
+  });
+});
+
+describe("visitFollowUpNotice", () => {
+  const base = { storeName: "Leal", who: "Rosa T", phone: "9085550101", address: "1 Main St, Union 07083", projectType: "Mirror", startIso: "2027-01-06T15:00:00.000Z", startUrl: "https://app/new?visit=abc" };
+  it("asks the shop how it went and links to the estimate", () => {
+    const n = visitFollowUpNotice({ ...base, s: bookingSettings({ notifyEmail: "shop@x.com" }) })!;
+    expect(n.to).toBe("shop@x.com");
+    expect(n.subject).toContain("Rosa T");
+    expect(n.text).toContain("https://app/new?visit=abc");
+  });
+  it("sends nothing without a shop email", () => {
+    expect(visitFollowUpNotice({ ...base, s: bookingSettings({}) })).toBeNull();
   });
 });

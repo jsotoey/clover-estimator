@@ -191,3 +191,17 @@ export function shopChangeNotice(o: { storeName: string; s: BookingSettings; who
 <p style="margin:0"><a href="${esc(o.appUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Open the app</a></p>`, "Sent by your online booking.");
   return { to: s.notifyEmail, subject: `${head}: ${fmt(o.newStart ?? o.oldStart)}`, text, html };
 }
+
+
+/** A visit has ended and nobody has said how it went: ask the shop, with a button straight to the estimate. */
+export function visitFollowUpNotice(o: { storeName: string; s: BookingSettings; who: string; phone: string; address: string; projectType: string; startIso: string; startUrl: string }): Email | null {
+  const { s } = o;
+  if (!s.notifyEmail) return null;
+  const when = `${longDate(o.startIso, s.timeZone)} at ${zonedClock(Date.parse(o.startIso), s.timeZone)}`;
+  const head = `How did the visit with ${o.who} go?`;
+  const text = [head, "", `When: ${when}`, `Where: ${o.address}`, `Job: ${o.projectType}`, `Phone: ${o.phone}`, "", "Ready to estimate? Start it here (their details are filled in):", o.startUrl].join("\n");
+  const html = layout(head, `<table style="border-collapse:collapse;margin:0 0 16px">${row("When", esc(when))}${row("Where", esc(o.address))}${row("Job", esc(o.projectType))}${row("Phone", esc(o.phone))}</table>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Ready to estimate? Their details are already filled in.</p>
+<p style="margin:0"><a href="${esc(o.startUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Start the estimate</a></p>`, "Sent by your online booking.");
+  return { to: s.notifyEmail, subject: head, text, html };
+}

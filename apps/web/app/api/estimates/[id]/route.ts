@@ -37,7 +37,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const meta = await db().query<{ accepted_at: string | null; sent_at: string | null; checked_at: string | null }>(`SELECT accepted_at, sent_at, checked_at FROM estimates WHERE id = $1`, [id]);
   // When the bot last looked at Clover for this job: the newest of the estimate's own check and its invoices'.
   const checkedAt = [meta.rows[0]?.checked_at, ...inv.map((i) => i.checkedAt)].filter((x): x is string => !!x).sort().pop() ?? null;
+  // Does this store pencil in installs after a deposit? The "what happens next" text must match, or it promises a calendar entry that never comes.
+  const installsOn = (await db().query<{ book_installs: boolean }>(`SELECT book_installs FROM merchants WHERE id = $1`, [s.merchant.id]).catch(() => ({ rows: [] }))).rows[0]?.book_installs ?? false;
   return Response.json({
+    installsOn,
     sentForReal,
     acceptedAt: meta.rows[0]?.accepted_at ?? null,
     sentAt: meta.rows[0]?.sent_at ?? null,
