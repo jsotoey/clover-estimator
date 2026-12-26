@@ -3,8 +3,9 @@ import { bookingStore } from "@/lib/booking";
 import { agentAllowed, agentArgs, say } from "@/lib/agentAuth";
 import { noteCall } from "@/lib/calls";
 import { db } from "@/lib/db";
-import { publicOrigin, staffOrigin } from "@/lib/origin";
+import { staffOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
+import { sendWithRetry } from "@/lib/mailRetry";
 import { pushAlert } from "@ce/core";
 import { callAlertHtml, callAlertSubject, callAlertText } from "@/lib/callAlertEmail";
 
@@ -39,17 +40,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   if (callId && email) await db().query(`UPDATE calls SET caller_email = $2 WHERE call_id = $1`, [callId, email]).catch(() => {});
   const st = bookingSettings((await db().query(`SELECT booking FROM merchants WHERE id = $1`, [store.id])).rows[0]?.booking);
-  const origin = publicOrigin(req);
   if (st.notifyEmail) {
     const alert = { storeName: store.name, name, phone, email, question, urgent, link: staffOrigin(req) ? `${staffOrigin(req)}/calls` : null };
-    await sendEmail({
+    const r1 = await sendWithRetry({
       to: st.notifyEmail, subject: callAlertSubject(alert),
       text: callAlertText(alert), html: callAlertHtml(alert),
-    }, senderFor(store.name, st.mailFrom)).catch(() => {});
+    }, senderFor(store.name, st.mailFrom));
+    if (!r1.sent) console.error("shop alert email not sent:", r1.reason);
   }
   let acked = false;
   if (email) {
-    acked = await sendEmail(callReceivedNotice({ storeName: store.name, s: st, name, email, question, urgent }), senderFor(store.name, st.mailFrom)).then((r) => r.sent).catch(() => false);
+    acked = await sendWithRetry(callReceivedNotice({ storeName: store.name, s: st, name, email, question, urgent }), senderFor(store.name, st.mailFrom)).then((r) => r.sent).catch(() => false);
     if (acked && callId) await db().query(`UPDATE calls SET ack_sent_at = now() WHERE call_id = $1`, [callId]).catch(() => {});
   }
   if (urgent)
