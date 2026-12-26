@@ -29,6 +29,9 @@ const TILE: Record<Exclude<Bucket, "other">, { bg: string; fg: string; ring: str
   done: { bg: "bg-brand-soft", fg: "text-brand", ring: "ring-brand", icon: <path d="M5 12l5 5 9-10" /> },
 };
 
+const days = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
+const isTest = (n: string | null) => /\btest\b/i.test(n ?? "");
+const ACTION: Partial<Record<Bucket, string>> = { fix: "Fix", draft: "Review", yes: "Nudge", deposit: "Follow up", install: "Schedule" };
 const ago = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
@@ -54,66 +57,75 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
   const total = (b: Bucket) => rows.filter((x) => x.b === b).reduce((n, x) => n + (x.r.total_cents ?? 0), 0);
   const selInfo = BUCKETS.find((t) => t.key === sel);
 
+  const out = (["yes", "deposit"] as Bucket[]).reduce((n, b) => n + total(b), 0);
+  const chips = BUCKETS.filter((t) => t.key !== "fix" || count("fix") > 0);
+  const label: Record<string, string> = { fix: "Fix", draft: "Drafts", yes: "Waiting", deposit: "Deposit", install: "Installs", done: "Paid" };
+  // Oldest first inside the waiting stages, so what's stuck longest is on top.
+  const ordered = [...shown].sort((x, y) => (["yes", "deposit", "install"].includes(sel) && !searching ? Date.parse(x.r.updated_at) - Date.parse(y.r.updated_at) : 0));
+
   return (
     <div className="flex flex-col gap-3.5 px-4 pb-6 pt-1">
-      <div className="grid grid-cols-2 gap-2.5" role="tablist" aria-label="Estimate stages">
-        {tiles.map((t) => {
-          const c = TILE[t.key];
-          const n = count(t.key);
+      <div className={`${card} flex items-baseline justify-between gap-3 px-4 py-3.5`}>
+        <span className="min-w-0">
+          <span className="block font-display text-[26px] font-bold leading-none tabular-nums">{items === null ? "–" : money(out)}</span>
+          <span className="mt-1 block text-[13px] text-muted">waiting on customers</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-[16px] font-bold tabular-nums text-brand">{items === null ? "–" : money(total("done"))}</span>
+          <span className="block text-[12px] text-muted">collected</span>
+        </span>
+      </div>
+
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Estimate stages">
+        {chips.map((t) => {
           const on = !searching && sel === t.key;
-          const money$ = total(t.key);
+          const n = count(t.key);
           return (
             <button key={t.key} role="tab" aria-selected={on} onClick={() => { setPick(t.key); setQ(""); }}
-              className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${on ? `ring-2 ${c.ring}` : ""} ${t.key === "fix" ? "col-span-2" : ""}`}>
-              <span className="flex w-full items-center justify-between">
-                <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${c.bg} ${c.fg}`}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{c.icon}</svg>
-                </span>
-                <span className="font-display text-[26px] font-bold leading-none tabular-nums">{items === null ? "–" : n}</span>
-              </span>
-              <span className="text-[14px] font-semibold leading-tight">{t.label}</span>
-              <span className="text-[12px] text-muted">{n && money$ ? money(money$) : "\u00a0"}</span>
+              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold transition active:scale-[.97] ${on ? "bg-ink text-white" : "bg-white text-ink shadow-[0_1px_2px_rgba(20,24,27,.06)]"} ${t.key === "fix" && !on ? "text-bad" : ""}`}>
+              {label[t.key] ?? t.label}
+              <span className={`rounded-full px-1.5 text-[12px] tabular-nums ${on ? "bg-white/20" : "bg-[#EEF0F3] text-muted"}`}>{items === null ? "–" : n}</span>
             </button>
           );
         })}
       </div>
 
-      <button onClick={() => { setPick("done"); setQ(""); }} aria-pressed={!searching && sel === "done"}
-        className={`-mt-1 flex items-center justify-between rounded-2xl px-4 py-2.5 text-[14px] font-semibold transition ${!searching && sel === "done" ? "bg-brand text-white" : "bg-brand-soft text-brand"}`}>
-        <span className="flex items-center gap-2">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
-          Paid · {items === null ? "–" : count("done")}
-        </span>
-        <span className="tabular-nums">{count("done") ? money(total("done")) : ""}</span>
-      </button>
-
       <div className="relative">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <label htmlFor="q" className="sr-only">Search estimates</label>
-        <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search all by name or number"
+        <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number"
           className="h-12 w-full rounded-2xl bg-white pl-10 pr-3.5 text-[15px] shadow-[0_1px_2px_rgba(20,24,27,.06)] outline-none focus:ring-2 focus:ring-brand" />
       </div>
 
-      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
-        {searching ? `Search · ${shown.length}` : `${selInfo?.label ?? ""} · ${shown.length}`}
-      </p>
       {items === null && <p className="py-8 text-center text-sm text-muted">Loading…</p>}
       {items !== null && shown.length === 0 && (
         <p className={`${card} p-5 text-center text-[15px] text-muted`}>{!items.length ? "No estimates yet. Tap + to make one." : searching ? "No match." : selInfo?.empty}</p>
       )}
       <div className={`${card} divide-y divide-line/70 overflow-hidden ${shown.length ? "" : "hidden"}`}>
-        {shown.map(({ r, d, b }) => (
-          <button key={r.id} onClick={() => onOpen(r.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-paper">
-            <Avatar text={initials(r.customer)} tone={b === "fix" ? "bad" : b === "draft" ? "warn" : b === "done" || b === "install" ? "good" : "plain"} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[15px] font-semibold">{r.customer ?? "No customer yet"}</span>
-              <span className={`truncate text-[13px] ${b === "fix" ? "text-bad" : "text-muted"}`}>
-                {b === "yes" && r.status === "sent" ? `Sent ${ago(r.updated_at)}` : d.sub}{r.number ? ` · #${r.number}` : ""}
+        {ordered.map(({ r, d, b }) => {
+          const age = days(r.updated_at);
+          const stale = age >= 3 && (b === "yes" || b === "deposit");
+          const act = ACTION[b];
+          return (
+            <button key={r.id} onClick={() => onOpen(r.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-paper">
+              <Avatar text={initials(r.customer)} tone={b === "fix" ? "bad" : b === "draft" || stale ? "warn" : b === "done" || b === "install" ? "good" : "plain"} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[15px] font-semibold">{r.customer ?? "No customer yet"}</span>
+                  {isTest(r.customer) && <span className="shrink-0 rounded-full bg-[#EEF0F3] px-1.5 text-[10px] font-bold text-muted">TEST</span>}
+                </span>
+                <span className={`truncate text-[13px] ${b === "fix" ? "text-bad" : "text-muted"}`}>{d.sub}</span>
+                {b !== "done" && b !== "draft" && b !== "fix" && (
+                  <span className={`text-[12px] font-semibold ${stale ? "text-warn" : "text-muted"}`}>{stale ? `No movement in ${age} days` : `Updated ${ago(r.updated_at)}`}</span>
+                )}
               </span>
-            </span>
-            <span className="shrink-0 font-display text-[16px] font-bold tabular-nums">{r.total_cents != null ? money(r.total_cents) : ""}</span>
-          </button>
-        ))}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="font-display text-[16px] font-bold tabular-nums">{r.total_cents != null ? money(r.total_cents) : ""}</span>
+                {act && <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${stale || b === "fix" ? "bg-warn-soft text-warn" : "bg-brand-soft text-brand"}`}>{act}</span>}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
