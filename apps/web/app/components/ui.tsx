@@ -16,7 +16,7 @@ export const btnPill =
 export const btnPillBrand =
   "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(31,107,69,.25)] transition active:scale-[.97] disabled:opacity-50";
 /** White card: soft shadow instead of a hard border. */
-export const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(20,24,27,.06),0_6px_20px_rgba(20,24,27,.04)]";
+export const card = "rounded-[24px] bg-white shadow-[0_1px_2px_rgba(20,24,27,.05),0_8px_24px_rgba(20,24,27,.05)]";
 /** Dark hero card for "what's next". */
 export const heroCard = "rounded-[22px] bg-[#14181B] text-white shadow-[0_10px_30px_rgba(20,24,27,.18)]";
 
@@ -75,7 +75,7 @@ export function TopBar({ title, business, onBack, backHref, right }: {
       {back}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {typeof business === "string" ? <span className="truncate text-xs font-semibold text-muted">{business || "Your business"}</span> : business}
-        <h1 className="truncate font-display text-[28px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>
+        <h1 className="truncate font-display text-[30px] font-bold leading-tight tracking-[-0.025em]">{title}</h1>
       </div>
       {right}
     </header>
@@ -86,12 +86,13 @@ const NAV_ICONS = {
   today: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
   list: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
   visits: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+  calls: <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />,
   clover: <><path d="M10 14l4-4" /><path d="M8.5 11.5L6 14a3.5 3.5 0 0 0 5 5l2.5-2.5M15.5 12.5L18 10a3.5 3.5 0 0 0-5-5l-2.5 2.5" /></>,
 };
 
 /** Bottom menu, where the thumb is: Today / Estimates / + / Calendar / Clover. */
 export function BottomNav({ active, onNew, onList, store, exceptId }: {
-  active: "today" | "new" | "list" | "visits" | "clover"; onNew?: () => void; onList?: () => void;
+  active: "today" | "new" | "list" | "visits" | "calls" | "clover"; onNew?: () => void; onList?: () => void;
   /** Show the "unfinished estimate" bar for this store just above the menu. */
   store?: string; exceptId?: string | null;
 }) {
@@ -100,22 +101,22 @@ export function BottomNav({ active, onNew, onList, store, exceptId }: {
     { key: "list" as const, label: "Estimates", href: "/estimates", on: onList },
     { key: "new" as const, label: "New", href: "/new", on: onNew },
     { key: "visits" as const, label: "Calendar", href: "/visits", on: undefined },
-    { key: "clover" as const, label: "Clover", href: "/clover", on: undefined },
+    { key: "calls" as const, label: "Calls", href: "/calls", on: undefined },
   ];
   return (
     <div className="sticky bottom-0 z-20">
     {store && <ResumeBar store={store} exceptId={exceptId} />}
-    <nav aria-label="Main" className="grid grid-cols-5 items-start border-t border-line/70 bg-white/95 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
+    <nav aria-label="Main" className="mx-3 mb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] bg-white/95 px-1 py-1.5 shadow-[0_8px_30px_rgba(20,24,27,.14)] backdrop-blur-md">
       {items.map((it) => {
         const isOn = it.key === active;
         if (it.key === "new") {
-          const cls = `mx-auto -mt-1 flex h-[52px] w-[52px] items-center justify-center rounded-[18px] text-white shadow-[0_6px_16px_rgba(31,107,69,.32)] transition active:scale-95 ${isOn ? "bg-brand-dark" : "bg-brand"}`;
+          const cls = `mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-white shadow-[0_6px_16px_rgba(31,107,69,.32)] transition active:scale-95 ${isOn ? "bg-brand-dark" : "bg-brand"}`;
           const inner = <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>;
           return it.on
             ? <button key={it.key} onClick={it.on} aria-label="New estimate" className={cls} aria-current={isOn ? "page" : undefined}>{inner}</button>
             : <a key={it.key} href={it.href} aria-label="New estimate" className={cls} aria-current={isOn ? "page" : undefined}>{inner}</a>;
         }
-        const cls = `flex flex-col items-center gap-[3px] py-1 text-[11px] ${isOn ? "font-semibold text-brand" : "font-medium text-muted"}`;
+        const cls = `mx-auto flex min-h-[48px] w-full max-w-[72px] flex-col items-center justify-center gap-[2px] rounded-2xl py-1 text-[11px] transition ${isOn ? "bg-brand-soft font-semibold text-brand" : "font-medium text-muted"}`;
         const inner = (
           <>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isOn ? 2 : 1.8} strokeLinecap="round" strokeLinejoin="round">{NAV_ICONS[it.key]}</svg>
@@ -135,9 +136,9 @@ export function BottomNav({ active, onNew, onList, store, exceptId }: {
 export function ConnectionPill({ state }: { state: "on" | "off" | "unknown" }) {
   if (state === "unknown") return null;
   return state === "on" ? (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand">
-      <span className="h-[7px] w-[7px] rounded-full bg-brand" />Clover connected
-    </span>
+    <a href="/clover" aria-label="Clover connected" className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-3 py-2 text-xs font-semibold text-brand">
+      <span className="h-[7px] w-[7px] rounded-full bg-brand" />Clover
+    </a>
   ) : (
     <a href="/clover" className="flex shrink-0 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 py-1.5 text-xs font-semibold text-warn">
       <span className="h-[7px] w-[7px] rounded-full bg-warn" />Sign in needed

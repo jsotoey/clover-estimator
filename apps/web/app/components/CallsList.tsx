@@ -216,7 +216,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
           </>
         )}
       </main>
-      <BottomNav active="today" store={businessName} />
+      <BottomNav active="calls" store={businessName} />
     </div>
   );
 }
