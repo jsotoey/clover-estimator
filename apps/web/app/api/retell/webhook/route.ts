@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { retellSignatureOk, checkUsageAlert, storeRetellCall } from "@/lib/calls";
+import { reviewCall } from "@/lib/callReview";
 
 /**
  * Retell calls this when a call ends (and again when its analysis is ready). Register it on the Retell agent as
@@ -25,5 +26,7 @@ export async function POST(req: Request) {
 
   await storeRetellCall(m, call);
   await checkUsageAlert(m, req).catch((e) => console.error("usage alert failed", e));
+  // Owner review of the call (code tags always; AI write-up when a key is set). Never blocks or fails the webhook.
+  if (body.event === "call_ended" || body.event === "call_analyzed") await reviewCall(callId, body.event === "call_analyzed").catch((e) => console.error("call review failed", e));
   return new Response("ok");
 }

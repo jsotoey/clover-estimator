@@ -178,6 +178,20 @@ CREATE TABLE IF NOT EXISTS push_keys (
   id          integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   public_key  text NOT NULL,
   private_key text NOT NULL
+);
+-- Call review (Dec 26): owner-only breakdown of each phone call: code-found pain points, cost, optional AI write-up.
+CREATE TABLE IF NOT EXISTS call_reviews (
+  call_id     text PRIMARY KEY,
+  merchant_id integer NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+  tags        text[] NOT NULL DEFAULT '{}',
+  cost_cents  integer NOT NULL DEFAULT 0,
+  went_well   text,
+  went_wrong  text,
+  fix         text,
+  ai          boolean NOT NULL DEFAULT false,
+  fix_applied boolean NOT NULL DEFAULT false,
+  fix_note    text,
+  reviewed_at timestamptz NOT NULL DEFAULT now()
 );`;
 
 /** Rows created before multi-store support belong to the first store. */

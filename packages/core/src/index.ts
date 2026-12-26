@@ -6,3 +6,4 @@ export * from "./booking";
 export * from "./bookingEmail";
 export * from "./alerts";
 export * from "./calls";
+export * from "./callReview";
