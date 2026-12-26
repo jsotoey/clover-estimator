@@ -104,9 +104,9 @@ export function BottomNav({ active, onNew, onList, store, exceptId }: {
     { key: "calls" as const, label: "Calls", href: "/calls", on: undefined },
   ];
   return (
-    <div className="sticky bottom-0 z-20">
+    <div className="sticky bottom-0 z-20 bg-gradient-to-t from-paper from-70% to-paper/0 pt-3">
     {store && <ResumeBar store={store} exceptId={exceptId} />}
-    <nav aria-label="Main" className="mx-3 mb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] bg-white/95 px-1 py-1.5 shadow-[0_8px_30px_rgba(20,24,27,.14)] backdrop-blur-md">
+    <nav aria-label="Main" className="mx-3 mb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] bg-white px-1 py-1.5 shadow-[0_4px_20px_rgba(20,24,27,.12)]">
       {items.map((it) => {
         const isOn = it.key === active;
         if (it.key === "new") {
