@@ -165,7 +165,20 @@ CREATE TABLE IF NOT EXISTS gcal_sync (
   channel_expires timestamptz,
   synced_at       timestamptz
 );
-`;
+-- Phone alerts (Dec 26): each phone/computer that turned alerts on, plus the one key pair that signs them.
+CREATE TABLE IF NOT EXISTS push_subs (
+  id          bigserial PRIMARY KEY,
+  merchant_id integer NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+  endpoint    text NOT NULL UNIQUE,
+  p256dh      text NOT NULL,
+  auth        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS push_keys (
+  id          integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  public_key  text NOT NULL,
+  private_key text NOT NULL
+);`;
 
 /** Rows created before multi-store support belong to the first store. */
 export const BACKFILL_SQL = `

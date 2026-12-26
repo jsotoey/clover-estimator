@@ -14,3 +14,9 @@ describe("store app name", () => {
     expect(storeAppMetadata(null).title).toBe("Fixro Estimates");
   });
 });
+
+describe("home screen icon", () => {
+  it("gives the app an icon so it can be installed", () => {
+    expect((storeAppMetadata("Acme").icons as { apple: string }).apple).toBe("/apple-touch-icon.png");
+  });
+});

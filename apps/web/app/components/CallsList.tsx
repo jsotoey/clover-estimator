@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { outcomeLabel } from "@ce/core";
+import PushToggle from "./PushToggle";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, type Tone } from "./ui";
 
 interface CallRow {
@@ -155,6 +156,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
       <TopBar title="Calls" business={businessName} backHref="/" />
       <main className="flex flex-1 flex-col gap-4 px-5 pb-6">
+        <PushToggle />
         {usage && (
           <section className={`${card} p-4`} aria-label="Minutes this month">
             <div className="flex items-baseline justify-between">

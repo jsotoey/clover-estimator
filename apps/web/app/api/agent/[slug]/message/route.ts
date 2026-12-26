@@ -7,6 +7,7 @@ import { staffOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
 import { sendWithRetry } from "@/lib/mailRetry";
 import { pushAlert } from "@ce/core";
+import { pushToStore } from "@/lib/push";
 import { callAlertHtml, callAlertSubject, callAlertText } from "@/lib/callAlertEmail";
 
 /**
@@ -55,6 +56,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   }
   if (urgent)
     await pushAlert(process.env.ALERT_NTFY_TOPIC, { title: `URGENT call: ${name || phone}`, message: `Call ${phone}. ${question}`.slice(0, 900), urgent: true }).catch(() => false);
+  await pushToStore(store.id, {
+    title: urgent ? `🚨 Urgent call: ${name || phone}` : `📞 New message: ${name || phone}`,
+    body: question, urgent, tag: callId ?? undefined, url: "/calls",
+  });
   return say({
     saved: true, urgent,
     tell_caller: urgent
