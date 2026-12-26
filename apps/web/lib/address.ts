@@ -32,6 +32,16 @@ async function geocode(q: string, key: string, fetcher: typeof fetch): Promise<F
   return found.zip || found.city ? found : null;
 }
 
+const NOT_TOWN = new Set(["street", "avenue", "road", "drive", "place", "boulevard", "lane", "court", "terrace", "highway", "parkway", "circle", "way", "apt", "unit", "floor", "suite", "new", "jersey", "york", "east", "west", "north", "south", "usa"]);
+
+/** True when the text names a town (a word that is not part of the street) that is not the matched town. */
+export function townMismatch(text: string, f: Found): boolean {
+  const streetWords = f.street.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const words = text.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4 && !NOT_TOWN.has(w) && !streetWords.some((sw) => sw.startsWith(w) || w.startsWith(sw)));
+  const city = f.city.toLowerCase();
+  return words.length > 0 && words.some((w) => !city.includes(w));
+}
+
 const HAS_STATE = /\b(nj|ny|new jersey|new york)\b/i;
 
 export async function lookupAddress(text: string, fetcher: typeof fetch = fetch): Promise<Lookup> {
@@ -48,6 +58,8 @@ export async function lookupAddress(text: string, fetcher: typeof fetch = fetch)
       if (nj && nj !== "error" && nj.exact) found = nj;
     }
     if (!found) return { ok: false, reason: "not-found" };
+    // If they named a town and the match is in a different one, it is not their address: never call that exact.
+    if (found.exact && townMismatch(q, found)) found = { ...found, exact: false };
     return { ok: true, found };
   } catch { return { ok: false, reason: "error" }; }
 }

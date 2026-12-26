@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseResult, lookupAddress } from "../lib/address";
+import { parseResult, lookupAddress, townMismatch } from "../lib/address";
 
 const result = { formatted_address: "123 Main St, Union, NJ 07083, USA", address_components: [
   { long_name: "123", short_name: "123", types: ["street_number"] }, { long_name: "Main Street", short_name: "Main St", types: ["route"] },
@@ -41,5 +41,14 @@ describe("loose matches", () => {
     const r = await lookupAddress("123 Main St Hillside", fake);
     expect(r.ok && r.found.city).toBe("Hillside");
     delete process.env.GOOGLE_MAPS_API_KEY;
+  });
+});
+
+describe("town mismatch", () => {
+  const f = { street: "123 Main St", city: "West Orange", state: "NJ", zip: "07052", formatted: "", exact: true };
+  it("flags a named town that does not match", () => { expect(townMismatch("123 Main St Hillside", f)).toBe(true); });
+  it("accepts the matching town, abbreviations and a street with no town", () => {
+    expect(townMismatch("123 Main Street West Orange NJ", f)).toBe(false);
+    expect(townMismatch("123 Main St", f)).toBe(false);
   });
 });
