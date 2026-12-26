@@ -14,7 +14,7 @@
   --color-bad: #C2362B;
   --color-bad-soft: #FDECEA;
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter Variable", sans-serif;
+  --font-display: "Inter Variable", system-ui, sans-serif;
 }
 
 @keyframes ce-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(163 38 27 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(163 38 27 / 0); } }
@@ -23,6 +23,7 @@
 html, body { max-width: 100%; overflow-x: clip; }
 
 .legacy-theme {
+  --font-display: "Space Grotesk", "Inter Variable", sans-serif;
   --color-brand: #1F6B45;
   --color-brand-dark: #14492F;
   --color-brand-soft: #E3EFE7;

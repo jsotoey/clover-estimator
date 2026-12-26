@@ -175,14 +175,14 @@ export default function CallsList({ businessName }: { businessName: string }) {
   );
   const seg = (k: "todo" | "all", label: string, n: number) => (
     <button key={k} onClick={() => setTab(k)} aria-pressed={view === k}
-      className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition ${view === k ? "bg-ink text-white" : "text-muted"}`}>
-      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white/20" : "bg-[#EEF0F3]"}`}>{n}</span>
+      className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition ${view === k ? "bg-brand-soft text-brand-dark" : "text-muted"}`}>
+      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white" : "bg-[#EEF0F3]"}`}>{n}</span>
     </button>
   );
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
-      <TopBar title="Calls" business={businessName} backHref="/" right={refreshBtn} />
+      <TopBar title="Calls" business={businessName} right={refreshBtn} />
       <main className="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pb-6">
         <PushToggle />
         {usage && (

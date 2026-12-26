@@ -51,6 +51,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     const d = new URLSearchParams(location.search).get("day");
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setFocus(d);
   }, []);
+  const [showMsg, setShowMsg] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
 
   async function load() {
@@ -243,7 +244,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
               ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#D9453A] text-white" : "bg-[#3B6FE0] text-white" })),
               ...dv.map((v) => {
                 const t = visitState(v, Date.now(), calendar).tone;
-                const cls = t === "bad" ? "bg-[#D9453A] text-white" : t === "plain" ? "bg-[#DDE1E7] text-ink" : t === "warn" ? "bg-[#F2B33D] text-ink" : t === "info" ? "bg-[#3B6FE0] text-white" : "bg-brand text-white";
+                const cls = t === "bad" ? "bg-[#D9453A] text-white" : t === "plain" ? "bg-[#E9ECF0] text-muted" : t === "warn" ? "bg-[#FCE9C2] text-[#8A5A00]" : t === "info" ? "bg-[#3B6FE0] text-white" : "bg-brand text-white";
                 return { key: v.id, text: firstName(v), cls };
               }),
             ];
@@ -280,6 +281,9 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         right={<span className="flex shrink-0 gap-1.5">
           <button onClick={() => { setFocus(today); setOpen(null); setView("calendar"); }} className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold shadow-[0_1px_2px_rgba(20,24,27,.08)]">Today</button>
           {url && <a href={url} target="_blank" rel="noreferrer" className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">Booking ↗</a>}
+          <button onClick={() => setShowMsg(!showMsg)} aria-label="Customer message settings" aria-pressed={showMsg} className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-[0_1px_2px_rgba(20,24,27,.08)] ${showMsg ? "bg-brand-soft text-brand" : "bg-white text-muted"}`}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+          </button>
         </span>} />
       <main className="flex flex-1 flex-col gap-3 px-3 pb-6 pt-1">
         <div className="flex items-center gap-2">
@@ -298,7 +302,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
           </div>
         </div>
         {!url && visits && <p className="text-sm text-muted">Online booking is off for this store.</p>}
-        <MessageSettings onSaved={(sig) => setSignature(sig)} />
+        {showMsg && <MessageSettings onSaved={(sig) => setSignature(sig)} />}
 
         {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
         {!visits && <p className="text-sm text-muted">Loading…</p>}

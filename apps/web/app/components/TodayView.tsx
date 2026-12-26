@@ -98,6 +98,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
     : needs.some((x) => x.d.tone === "bad") ? "Something didn't go through"
     : needs.length ? `${needs.length} estimate${needs.length > 1 ? "s" : ""} to finish or send` : "All caught up";
   // Which tile's list shows under the tiles; until you tap one, To do opens by itself when it has anything.
+  const [showAll, setShowAll] = useState(false);
   const [panel, setPanel] = useState<"todo" | "waiting" | "none" | null>(null);
   const open = panel === null ? (todoCount ? "todo" : null) : panel === "none" ? null : panel;
 
@@ -118,7 +119,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
       : <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
     return (
       <button onClick={() => setPanel(on ? "none" : key)} aria-expanded={on}
-        className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${tone === "bad" && n ? "ring-2 ring-[#F9D5D1]" : ""} ${on ? (tone === "bad" ? "!ring-[#D9453A]" : "ring-2 ring-[#3B6FE0]") : ""}`}>
+        className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${on ? (tone === "bad" ? "ring-2 ring-[#F2B8B2]" : "ring-2 ring-[#B9CBF5]") : ""}`}>
         <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${tone === "bad" ? (n ? "bg-[#FDECEA] text-[#D9453A]" : "bg-brand-soft text-brand") : "bg-[#EAF0FD] text-[#3B6FE0]"}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">{tone === "bad" && !n ? <path d="M5 12l5 5 9-10" /> : icon}</svg>
         </span>
@@ -188,9 +189,9 @@ export default function TodayView({ businessName, admin }: { businessName: strin
           {tile("waiting", waiting.length, "Waiting", waitingCents ? `${money(waitingCents)} out` : "On customers", "info")}
         </div>
 
-        {open === "todo" && todoCount > 0 && (
-          <div className={`${card} divide-y divide-line/70 overflow-hidden`}>
-            {failedVisits.slice(0, 4).map((v) => (
+        {open === "todo" && todoCount > 0 && (() => {
+          const nodes = [
+            ...failedVisits.map((v) => (
               <a key={v.id} href={`/visits?day=${dayKey(Date.parse(v.starts_at))}`} className="flex items-center gap-3 px-4 py-3">
                 <Avatar text={initials(`${v.first_name} ${v.last_name}`)} tone="bad" />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -198,8 +199,9 @@ export default function TodayView({ businessName, admin }: { businessName: strin
                   <span className="truncate text-[13px] text-bad">Not on the Clover calendar · tap to fix</span>
                 </span>
               </a>
-            ))}
-            {askVisits.slice(0, 4).map((v) => (
+            )),
+            ...needs.map(estRow),
+            ...askVisits.map((v) => (
               <a key={`a${v.id}`} href={`/visits?day=${dayKey(Date.parse(v.starts_at))}`} className="flex items-center gap-3 px-4 py-3">
                 <Avatar text={initials(`${v.first_name} ${v.last_name}`)} tone="warn" />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -207,10 +209,19 @@ export default function TodayView({ businessName, admin }: { businessName: strin
                   <span className="truncate text-[13px] text-warn">Visit was {new Date(v.starts_at).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" })} · how did it go?</span>
                 </span>
               </a>
-            ))}
-            {needs.slice(0, 6).map(estRow)}
-          </div>
-        )}
+            )),
+          ];
+          return (
+            <div className={`${card} divide-y divide-line/70 overflow-hidden`}>
+              {(showAll ? nodes : nodes.slice(0, 3))}
+              {nodes.length > 3 && (
+                <button onClick={() => setShowAll(!showAll)} className="flex h-12 w-full items-center justify-center text-[14px] font-semibold text-brand">
+                  {showAll ? "Show less" : `See all ${nodes.length}`}
+                </button>
+              )}
+            </div>
+          );
+        })()}
         {open === "waiting" && (
           waiting.length
             ? <div className={`${card} divide-y divide-line/70 overflow-hidden`}>{waiting.slice(0, 8).map(estRow)}</div>
