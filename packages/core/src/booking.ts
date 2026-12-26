@@ -37,6 +37,7 @@ export interface BookingSettings {
   signature: string | null;   // sign-off at the bottom of customer emails and drafted messages (editable in the app)
   changeHours: number;        // customers can cancel or move a visit themselves until this many hours before it; after that they call or text
   websiteUrl: string | null;  // the shop's website, linked in emails and calendar entries
+  returningLookup: boolean;   // booking page offers "same address as last time?" after a known phone number is typed (off by default)
 }
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -67,6 +68,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   signature: null,
   changeHours: 24,
   websiteUrl: null,
+  returningLookup: false,
 };
 
 /** Keep only well-formed shares (a real-looking email and a known role), one per email, at most 20. */
@@ -133,6 +135,7 @@ export function bookingSettings(raw: unknown): BookingSettings {
     signature: typeof r.signature === "string" && r.signature.trim() ? r.signature.replace(/\r/g, "").trim().slice(0, 500) : null,
     changeHours: num(r.changeHours, DEFAULT_BOOKING.changeHours, 0, 168),
     websiteUrl: typeof r.websiteUrl === "string" && /^https:\/\/[^\s]+\.[^\s]+$/.test(r.websiteUrl.trim()) ? r.websiteUrl.trim().slice(0, 200) : null,
+    returningLookup: r.returningLookup === true,
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };
 }

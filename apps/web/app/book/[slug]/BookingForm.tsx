@@ -42,7 +42,7 @@ function Field({ label, children, optional }: { label: string; children: React.R
   );
 }
 
-export default function BookingForm({ slug, name, service, accent, tagline, theme = "default" }: { slug: string; name: string; service: string; accent: string; tagline: string | null; theme?: "default" | "glass" }) {
+export default function BookingForm({ slug, name, service, accent, tagline, theme = "default", returning = false }: { slug: string; name: string; service: string; accent: string; tagline: string | null; theme?: "default" | "glass"; returning?: boolean }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [f, setF] = useState({ projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" });
@@ -81,20 +81,26 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       else { setAddrQ(sg.text); setManual(true); }
     } catch { setAddrQ(sg.text); setManual(true); } finally { setPicking(false); }
   }
-  const [backPhone, setBackPhone] = useState("");
-  const [back, setBack] = useState<Back | null>(null);
+  const [back, setBack] = useState<{ id: string; masked: string }[] | null>(null);
   const [backMsg, setBackMsg] = useState("");
-  /** Returning customer: phone in, offer their saved address(es) or a new one. */
-  async function findReturning() {
-    setBack(null); setBackMsg("");
-    if (digits(backPhone).length !== 10) { setBackMsg("Enter the 10-digit number you booked with."); return; }
+  const phone10 = digits(f.phone).replace(/^1(?=\d{10}$)/, "");
+  /** Known number typed in the contact step: offer the saved address (masked) or a new one. */
+  useEffect(() => {
+    setBack(null);
+    if (!returning || phone10.length !== 10) return;
+    let live = true;
+    fetch(`/api/book/${slug}/returning?phone=${phone10}`, { cache: "no-store" }).then((r) => r.json())
+      .then((j) => { if (live && j.found) { setBack(j.options); setBackMsg(""); } }).catch(() => {});
+    return () => { live = false; };
+  }, [phone10, returning, slug]);
+  async function useAddress(id: string) {
     try {
-      const j = await (await fetch(`/api/book/${slug}/returning?phone=${encodeURIComponent(backPhone)}`, { cache: "no-store" })).json();
-      if (j.found) { setBack(j); setF((x) => ({ ...x, phone: backPhone, firstName: x.firstName || j.firstName, lastName: x.lastName || j.lastName })); }
-      else setBackMsg("We don't have that number yet. Fill in the steps below and we'll remember you next time.");
-    } catch { setBackMsg("Couldn't check just now. You can fill in the steps below."); }
+      const j = await (await fetch(`/api/book/${slug}/returning`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: phone10, id }) })).json();
+      if (!j.found) { setBackMsg("Couldn't load that one. Add the address in the address step."); return; }
+      setF((x) => ({ ...x, street: j.street, unit: j.unit, city: j.city, zip: j.zip, firstName: x.firstName || j.firstName, lastName: x.lastName || j.lastName }));
+      setAddrQ(`${j.street}, ${j.city} ${j.zip}`); setManual(false); setBack(null); setBackMsg("Address filled in. Change it any time in the address step.");
+    } catch { setBackMsg("Couldn't load that one. Add the address in the address step."); }
   }
-  const useAddress = (a: Back["addresses"][number]) => { setF((x) => ({ ...x, street: a.street, unit: a.unit, city: a.city, zip: a.zip })); setAddrQ(`${a.street}, ${a.city} ${a.zip}`); setBack(null); setBackMsg("Address filled in below. Change it any time."); };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setF({ ...f, [k]: e.target.value }); setErr(""); };
   const serviceName = service.toLowerCase().replace(/&/g, "and");
 
@@ -312,26 +318,6 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           {loadErr && <p className="rounded-xl bg-bad-soft p-3 text-sm text-bad">{loadErr}</p>}
 
-          <div className="rounded-2xl border border-edge bg-white/70 p-4">
-            <p className="text-sm font-semibold">Booked with us before?</p>
-            <div className="mt-2 flex gap-2">
-              <input className={input} type="tel" inputMode="tel" value={backPhone} onChange={(e) => setBackPhone(e.target.value)} placeholder="Your phone number" aria-label="Phone number you booked with" />
-              <button type="button" onClick={findReturning} className="shrink-0 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-white">Find me</button>
-            </div>
-            {back && (
-              <div className="mt-3 flex flex-col gap-2" role="group" aria-label="Saved addresses">
-                <p className="text-sm">Welcome back, {back.firstName}. Is this job at:</p>
-                {back.addresses.map((a, i) => (
-                  <button key={i} type="button" onClick={() => useAddress(a)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">
-                    {a.street}{a.unit ? `, ${a.unit}` : ""}, {a.city} {a.zip}
-                  </button>
-                ))}
-                <button type="button" onClick={() => { setBack(null); setBackMsg("New address: add it in step 2."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
-              </div>
-            )}
-            {backMsg && <p className="mt-2 text-sm text-muted" role="status">{backMsg}</p>}
-          </div>
-
           <Step n={1} title="What's the project?" done={doneProject}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Project type">
               {(info?.projectTypes ?? []).map((t) => {
@@ -442,6 +428,16 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
               <Field label="Mobile phone"><input className={input} type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} placeholder="(908) 555-0123" /></Field>
               <Field label="Email"><input className={input} type="email" autoComplete="email" value={f.email} onChange={set("email")} placeholder="you@email.com" /></Field>
             </div>
+            {back && (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Saved addresses">
+                <p className="text-sm font-semibold">Welcome back! Same address as before?</p>
+                {back.map((o) => (
+                  <button key={o.id} type="button" onClick={() => useAddress(o.id)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">{o.masked}</button>
+                ))}
+                <button type="button" onClick={() => { setBack(null); setBackMsg("New address: add it in the address step."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
+              </div>
+            )}
+            {backMsg && <p className="mt-2 text-sm text-muted" role="status">{backMsg}</p>}
             {/* Only bots fill this in. */}
             <input tabIndex={-1} aria-hidden="true" autoComplete="off" className="absolute -left-[9999px] h-0 w-0 opacity-0" name="company" value={f.company} onChange={set("company")} />
           </Step>
