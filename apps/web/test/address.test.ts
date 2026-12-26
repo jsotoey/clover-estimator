@@ -47,6 +47,11 @@ describe("loose matches", () => {
 describe("town mismatch", () => {
   const f = { street: "123 Main St", city: "West Orange", state: "NJ", zip: "07052", formatted: "", exact: true };
   it("flags a named town that does not match", () => { expect(townMismatch("123 Main St Hillside", f)).toBe(true); });
+  it("does not treat a named state as a different town", () => {
+    const w = { street: "43 Delawanda Dr", city: "Worcester", state: "MA", zip: "01603", formatted: "", exact: true };
+    expect(townMismatch("43 Delawanda, Worcester, Massachusetts", w)).toBe(false);
+    expect(townMismatch("43 Delawanda Hillside Massachusetts", w)).toBe(true);
+  });
   it("accepts the matching town, abbreviations and a street with no town", () => {
     expect(townMismatch("123 Main Street West Orange NJ", f)).toBe(false);
     expect(townMismatch("123 Main St", f)).toBe(false);

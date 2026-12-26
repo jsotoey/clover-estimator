@@ -32,7 +32,10 @@ async function geocode(q: string, key: string, fetcher: typeof fetch): Promise<F
   return found.zip || found.city ? found : null;
 }
 
-const NOT_TOWN = new Set(["street", "avenue", "road", "drive", "place", "boulevard", "lane", "court", "terrace", "highway", "parkway", "circle", "way", "apt", "unit", "floor", "suite", "new", "jersey", "york", "east", "west", "north", "south", "usa"]);
+/** Any US state the caller may name. Naming a state is never a "different town". */
+const STATE_NAMES = ["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"];
+const STATE_WORDS = STATE_NAMES.flatMap((n) => n.split(" "));
+const NOT_TOWN = new Set([...STATE_WORDS, "street", "avenue", "road", "drive", "place", "boulevard", "lane", "court", "terrace", "highway", "parkway", "circle", "way", "apt", "unit", "floor", "suite", "new", "jersey", "york", "east", "west", "north", "south", "usa"]);
 
 /** True when the text names a town (a word that is not part of the street) that is not the matched town. */
 export function townMismatch(text: string, f: Found): boolean {
@@ -42,7 +45,7 @@ export function townMismatch(text: string, f: Found): boolean {
   return words.length > 0 && words.some((w) => !city.includes(w));
 }
 
-const HAS_STATE = /\b(nj|ny|new jersey|new york)\b/i;
+const HAS_STATE = new RegExp(`\\b(nj|ny|ct|pa|ma|fl|de|md|${STATE_NAMES.join("|")})\\b`, "i");
 
 export async function lookupAddress(text: string, fetcher: typeof fetch = fetch): Promise<Lookup> {
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
