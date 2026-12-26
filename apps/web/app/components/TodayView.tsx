@@ -100,7 +100,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
   // Which tile's list shows under the tiles; until you tap one, To do opens by itself when it has anything.
   const [showAll, setShowAll] = useState(false);
   const [panel, setPanel] = useState<"todo" | "waiting" | "none" | null>(null);
-  const open = panel === null ? (todoCount ? "todo" : null) : panel === "none" ? null : panel;
+  const open = todoCount ? "todo" : null;
 
   // This week: today and the next 6 days, each with the people booked.
   const week = Array.from({ length: 7 }, (_, i) => dayKey(Date.parse(`${today}T12:00:00Z`) + i * 86400_000));
@@ -173,22 +173,21 @@ export default function TodayView({ businessName, admin }: { businessName: strin
               <p className="-mt-1 text-[14px] text-muted">{[next.what.replace(/^Free measure · /, ""), next.where].filter(Boolean).join(" · ")}</p>
               <div className="mt-0.5 grid grid-cols-3 gap-2">
                 <a href={`https://maps.google.com/?q=${encodeURIComponent(next.where)}`} target="_blank" rel="noreferrer"
-                  className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Map</a>
+                  className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Directions</a>
                 {next.phone
                   ? <a href={`tel:${next.phone.replace(/\D/g, "")}`} className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Call</a>
                   : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Details</a>}
                 {next.visitId
-                  ? <a href={`/new?visit=${next.visitId}`} className="flex h-11 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">Estimate</a>
+                  ? <a href={`/new?visit=${next.visitId}`} className="flex h-11 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">Start estimate</a>
                   : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">Open</a>}
               </div>
             </div>
           ) : (
             <div className={`${card} col-span-2 p-5 text-[15px] text-muted`}>{loading ? "Loading…" : "Nothing on the calendar yet."}</div>
           )}
-          {tile("todo", todoCount, "To do", todoWhy, "bad")}
-          {tile("waiting", waiting.length, "Waiting", waitingCents ? `${money(waitingCents)} out` : "On customers", "info")}
         </div>
 
+        {todoCount > 0 && <p className="px-1 pt-1 text-[15px] font-bold">To do <span className="font-medium text-muted">· {todoWhy}</span></p>}
         {open === "todo" && todoCount > 0 && (() => {
           const nodes = [
             ...failedVisits.map((v) => (
@@ -222,35 +221,13 @@ export default function TodayView({ businessName, admin }: { businessName: strin
             </div>
           );
         })()}
-        {open === "waiting" && (
-          waiting.length
-            ? <div className={`${card} divide-y divide-line/70 overflow-hidden`}>{waiting.slice(0, 8).map(estRow)}</div>
-            : <p className={`${card} p-4 text-[15px] text-muted`}>Nothing waiting on customers.</p>
-        )}
-
-        <div className="flex items-baseline justify-between pt-1">
-          <SectionLabel>This week</SectionLabel>
-          <a href="/visits" className="text-[13px] font-semibold text-brand">Calendar</a>
-        </div>
-        <div className={`${card} grid grid-cols-7 gap-1 p-2.5`}>
-          {week.map((k, i) => {
-            const list = allByDay.get(k) ?? [];
-            const d = new Date(`${k}T12:00:00Z`);
-            return (
-              <a key={k} href={`/visits?day=${k}`} aria-label={`${d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })}: ${list.length ? list.map((x) => x.who).join(", ") : "nothing booked"}`}
-                className={`flex min-h-[92px] min-w-0 flex-col items-stretch gap-1 rounded-xl p-1 ${i === 0 ? "bg-brand-soft" : ""}`}>
-                <span className={`text-center text-[11px] font-semibold ${i === 0 ? "text-brand" : "text-muted"}`}>{d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" })}</span>
-                <span className="text-center font-display text-[16px] font-bold">{d.getUTCDate()}</span>
-                {list.slice(0, 2).map((x) => (
-                  <span key={x.key} className={`truncate rounded-[6px] px-1 py-[3px] text-[9px] font-bold leading-tight text-white ${x.problem ? "bg-[#D9453A]" : x.kind === "install" ? "bg-[#3B6FE0]" : "bg-brand"}`}>
-                    {x.kind === "install" ? "Install" : first(x.who)}
-                  </span>
-                ))}
-                {list.length > 2 && <span className="text-center text-[10px] font-semibold text-muted">+{list.length - 2}</span>}
-              </a>
-            );
-          })}
-        </div>
+        <a href="/estimates" className={`${card} flex items-center gap-3 px-4 py-3.5`}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Waiting on customers</span>
+            <span className="block text-[13px] text-muted">{loading ? "Loading…" : `${waiting.length} estimate${waiting.length === 1 ? "" : "s"}${waitingCents ? ` · ${money(waitingCents)}` : ""}`}</span>
+          </span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted"><path d="M9 6l6 6-6 6" /></svg>
+        </a>
       </div>
       <BottomNav active="today" store={businessName} />
     </main>

@@ -280,7 +280,6 @@ export default function VisitsList({ businessName }: { businessName: string }) {
       <TopBar title={view === "calendar" ? label(focus, { month: "long" }) : "Calendar"} business={businessName}
         right={<span className="flex shrink-0 gap-1.5">
           <button onClick={() => { setFocus(today); setOpen(null); setView("calendar"); }} className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold shadow-[0_1px_2px_rgba(20,24,27,.08)]">Today</button>
-          {url && <a href={url} target="_blank" rel="noreferrer" className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">Booking ↗</a>}
           <button onClick={() => setShowMsg(!showMsg)} aria-label="Customer message settings" aria-pressed={showMsg} className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-[0_1px_2px_rgba(20,24,27,.08)] ${showMsg ? "bg-brand-soft text-brand" : "bg-white text-muted"}`}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </button>
@@ -313,7 +312,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
             {past.length > 0 && <><SectionLabel>Past two weeks</SectionLabel><ul className="flex flex-col gap-3">{past.map((v) => row(v))}</ul></>}
           </>
         )}
-        {visits && view === "calendar" && <>{month()}{dayList(focus)}{upcomingAfter(focus)}</>}
+        {visits && view === "calendar" && <>{month()}{url && <a href={url} target="_blank" rel="noreferrer" className="self-center text-[13px] font-semibold text-brand">Open the customer booking page ↗</a>}{dayList(focus)}{upcomingAfter(focus)}</>}
       </main>
       <BottomNav active="visits" store={businessName} />
     </div>

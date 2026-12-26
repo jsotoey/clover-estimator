@@ -31,7 +31,7 @@ const TILE: Record<Exclude<Bucket, "other">, { bg: string; fg: string; ring: str
 
 const days = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
 const isTest = (n: string | null) => /\btest\b/i.test(n ?? "");
-const ACTION: Partial<Record<Bucket, string>> = { fix: "Fix", draft: "Review", yes: "Nudge", deposit: "Follow up", install: "Schedule" };
+const ACTION: Partial<Record<Bucket, string>> = { fix: "Fix", draft: "Review", yes: "Remind", deposit: "Follow up", install: "Schedule" };
 const ago = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;

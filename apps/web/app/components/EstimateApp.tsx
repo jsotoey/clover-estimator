@@ -290,7 +290,19 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
           </>
         ) : (
           <>
-            {msgs.map((m, i) => (
+            {msgs.length <= 1 && !review && (
+              <div className="flex flex-col gap-3 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(20,24,27,.05)]">
+                <p className="text-[17px] font-bold leading-tight">Make a new estimate</p>
+                <ol className="flex flex-col gap-2 text-[14px] text-muted">
+                  <li className="flex gap-2.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[12px] font-bold text-brand">1</span><span><b className="text-ink">Describe the job.</b> Customer name, email, address, the work, the price, and the start date. Type it or tap the mic.</span></li>
+                  <li className="flex gap-2.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[12px] font-bold text-brand">2</span><span><b className="text-ink">Check the estimate.</b> I build it and you review every line.</span></li>
+                  <li className="flex gap-2.5"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[12px] font-bold text-brand">3</span><span><b className="text-ink">Send it.</b> Nothing goes to the customer until you tap approve.</span></li>
+                </ol>
+                <button type="button" onClick={() => { setInput("Jane Smith, jane@email.com, 12 Main St Elizabeth NJ. Replace a shower door, $950, start next Monday."); setTimeout(() => inputRef.current?.focus(), 30); }}
+                  className="self-start rounded-full bg-[#F1F3F6] px-3.5 py-2 text-[13px] font-semibold">Show me an example</button>
+              </div>
+            )}
+            {msgs.map((m, i) => (msgs.length <= 1 && !review && i === 0) ? null : (
               <div key={i} className={m.role === "user"
                 ? "max-w-[85%] self-end whitespace-pre-wrap rounded-[20px_20px_6px_20px] bg-ink px-4 py-3 text-[15px] leading-relaxed text-white"
                 : "max-w-[88%] self-start whitespace-pre-wrap rounded-[20px_20px_20px_6px] bg-white px-4 py-3 text-[15px] leading-relaxed shadow-[0_1px_2px_rgba(20,24,27,.06)]"}>
@@ -356,10 +368,10 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
             </button>
             <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
             <label htmlFor="msg" className="sr-only">Message</label>
-            <textarea id="msg" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} rows={msgs.length <= 1 && !review ? 3 : 1}
-              placeholder={mic.listening ? "Listening… tap the red button to stop" : changing ? "Tell me what to change" : mic.supported ? "Type, or tap the mic to talk" : "Describe the job"}
+            <textarea id="msg" ref={inputRef} value={input} onChange={(e) => { setInput(e.target.value); e.currentTarget.style.height = "auto"; e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 160)}px`; }} rows={1}
+              placeholder={mic.listening ? "Listening… tap the red button to stop" : changing ? "Tell me what to change" : mic.supported ? "Describe the job, or tap the mic" : "Describe the job"}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-2xl border-0 bg-[#F1F3F6] px-3.5 py-3 text-base outline-none focus:ring-2 focus:ring-brand" />
+              className="max-h-40 min-h-[52px] min-w-0 flex-1 resize-none overflow-y-auto rounded-2xl border-0 bg-[#F1F3F6] px-3.5 py-3 text-base outline-none focus:ring-2 focus:ring-brand" />
             {mic.supported && (
               <button onClick={() => (mic.listening ? mic.stop() : mic.start(input))} disabled={busy}
                 aria-label={mic.listening ? "Stop listening" : "Talk"} aria-pressed={mic.listening}
