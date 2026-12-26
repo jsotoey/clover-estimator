@@ -5,20 +5,20 @@ import { card, btnPrimary, SectionLabel } from "./ui";
 /** Signature, phone, website and the self-serve cut-off: what customers see at the bottom of every email, and in drafted texts. */
 export default function MessageSettings({ onSaved }: { onSaved?: (signature: string | null) => void }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ signature: "", phone: "", websiteUrl: "", changeHours: "24", storeName: "" });
+  const [f, setF] = useState({ signature: "", phone: "", websiteUrl: "", changeHours: "24", shopHours: "", storeName: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     fetch("/api/signature", { cache: "no-store" }).then((r) => r.json()).then((j) =>
-      setF({ signature: j.signature ?? "", phone: j.phone ?? "", websiteUrl: j.websiteUrl ?? "", changeHours: String(j.changeHours ?? 24), storeName: j.storeName ?? "" })).catch(() => {});
+      setF({ signature: j.signature ?? "", phone: j.phone ?? "", websiteUrl: j.websiteUrl ?? "", changeHours: String(j.changeHours ?? 24), shopHours: j.shopHours ?? "", storeName: j.storeName ?? "" })).catch(() => {});
   }, [open]);
 
   async function save() {
     setBusy(true); setMsg("");
     const r = await fetch("/api/signature", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ signature: f.signature, phone: f.phone, websiteUrl: f.websiteUrl, changeHours: Number(f.changeHours) }) });
+      body: JSON.stringify({ signature: f.signature, phone: f.phone, websiteUrl: f.websiteUrl, changeHours: Number(f.changeHours), shopHours: f.shopHours }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     setMsg(r.ok ? "Saved. New emails use this." : j.error ?? "That didn't work.");
@@ -44,6 +44,10 @@ export default function MessageSettings({ onSaved }: { onSaved?: (signature: str
           <label className="flex flex-col gap-1.5"><SectionLabel>Website</SectionLabel>
             <input value={f.websiteUrl} onChange={(e) => setF({ ...f, websiteUrl: e.target.value })} inputMode="url" placeholder="https://" className={input} />
             <span className="text-xs text-muted">Linked in emails and added to the customer&apos;s calendar entry.</span></label>
+          <label className="flex flex-col gap-1.5"><SectionLabel>Opening hours</SectionLabel>
+            <textarea value={f.shopHours} onChange={(e) => setF({ ...f, shopHours: e.target.value })} rows={4} maxLength={400} placeholder={"Mon–Fri · 8–4\nSaturday · 9–1\nSunday · Closed"}
+              className="w-full rounded-xl border border-edge bg-white p-3 text-[15px]" />
+            <span className="text-xs text-muted">One line per row. Shown at the bottom of the booking page and the customer&apos;s visit page.</span></label>
           <label className="flex flex-col gap-1.5"><SectionLabel>Customers can cancel or move it themselves until</SectionLabel>
             <div className="flex items-center gap-2"><input value={f.changeHours} onChange={(e) => setF({ ...f, changeHours: e.target.value.replace(/\D/g, "") })} inputMode="numeric" className={`${input} w-24`} /><span className="text-[15px]">hours before the visit</span></div>
             <span className="text-xs text-muted">After that they&apos;re asked to call or text you.</span></label>

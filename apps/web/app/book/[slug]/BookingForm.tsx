@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarLinks, checkBookingRequest, icsNote, visitIcs, type DaySlots } from "@ce/core";
 import { toCloverJpeg } from "@/lib/photos";
+import { SiteFooter, SiteTopBar, type FrameInfo } from "@/app/components/SiteFrame";
 
-interface Info { name: string; service: string; phone: string | null; changeHours?: number; website?: string | null; minutes: number; projectTypes: string[]; days: DaySlots[] }
+interface Info { name: string; service: string; hours?: string[]; phone: string | null; changeHours?: number; website?: string | null; minutes: number; projectTypes: string[]; days: DaySlots[] }
 interface Done { manageUrl?: string; id: string; date: string; time: string; minutes: number; emailed: boolean; start: string }
 interface Photo { file: File; url: string }
 
@@ -206,10 +207,12 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
     : { "--accent": accent }) as unknown as React.CSSProperties;
   const input = "h-12 w-full rounded-xl border border-edge bg-white px-3.5 text-base outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_15%,transparent)]";
 
+  const frame: FrameInfo = { name, accent, glass, phone: info?.phone ?? null, website: info?.website ?? null, hours: info?.hours ?? [] };
   const header = (
     <header className={`relative overflow-hidden text-white ${glass ? "bg-[#080b10]" : "bg-[var(--accent)]"}`}>
       <div className={`absolute inset-0 ${glass ? "bg-[radial-gradient(90%_140%_at_100%_0%,rgba(46,155,214,0.45),transparent_60%)]" : "bg-[radial-gradient(120%_120%_at_100%_0%,rgba(255,255,255,0.18),transparent_55%)]"}`} aria-hidden="true" />
-      <div className="relative mx-auto max-w-5xl px-5 pb-8 pt-7 sm:px-8 sm:pb-10 sm:pt-10">
+      <div className="relative"><SiteTopBar info={frame} /></div>
+      <div className="relative mx-auto max-w-5xl px-5 pb-8 pt-6 sm:px-8 sm:pb-10 sm:pt-8">
         <p className="text-sm font-semibold tracking-wide text-white/80">{name}{tagline ? ` · ${tagline}` : ""}</p>
         <h1 className="mt-1 font-display text-[30px] font-bold leading-[1.1] sm:text-[40px]">
           {done ? "You're all set" : `Book your ${serviceName}`}
@@ -279,6 +282,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
             </p>
           </div>
         </div>
+      <SiteFooter info={frame} />
       </main>
     );
   }
@@ -477,6 +481,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
           {consent}
         </div>
       </div>
+      <SiteFooter info={frame} />
     </main>
   );
 }
