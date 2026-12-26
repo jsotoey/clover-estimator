@@ -45,7 +45,7 @@ export default function ResumeBar({ store, exceptId }: { store: string; exceptId
   const amber = info.draft;
   return (
     <div className="px-3 pb-2">
-      <div className={`flex items-center gap-1 rounded-[18px] ${amber ? "bg-[#F2B33D] text-ink shadow-[0_10px_24px_rgba(242,179,61,.45)]" : "bg-[#14181B] text-white shadow-[0_8px_20px_rgba(20,24,27,.22)]"}`}>
+      <div className={`flex items-center gap-1 rounded-[18px] ${amber ? "bg-[#F2B33D] text-ink shadow-[0_10px_24px_rgba(242,179,61,.45)]" : "bg-[#12171C] text-white shadow-[0_8px_20px_rgba(20,24,27,.22)]"}`}>
         <a href={`/estimates?id=${info.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 pr-2">
           {amber ? (
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
@@ -59,7 +59,7 @@ export default function ResumeBar({ store, exceptId }: { store: string; exceptId
             </span>
             {!amber && <span className="truncate text-[12px] text-white/70">{info.next}</span>}
           </span>
-          <span className={`shrink-0 rounded-xl px-3 py-2 text-[13px] font-bold ${amber ? "bg-[#14181B] text-white" : "bg-white text-ink"}`}>{amber ? "Continue" : "Open"}</span>
+          <span className={`shrink-0 rounded-xl px-3 py-2 text-[13px] font-bold ${amber ? "bg-[#12171C] text-white" : "bg-white text-ink"}`}>{amber ? "Continue" : "Open"}</span>
         </a>
         <button onClick={() => { forget(); setInfo(null); }} aria-label="Hide this" className={`mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${amber ? "text-ink/50 hover:text-ink" : "text-white/50 hover:text-white"}`}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>

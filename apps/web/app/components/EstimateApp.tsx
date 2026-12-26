@@ -351,7 +351,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
           {mic.trail.length > 0 && <pre className="max-h-32 overflow-auto rounded-lg bg-line/40 p-2 text-[10px] leading-tight">{mic.trail.join("\n")}</pre>}
           <div className="flex items-end gap-2.5">
             <button onClick={() => fileRef.current?.click()} disabled={busy || photos.length >= CLOVER_LIMITS.maxAttachments}
-              aria-label="Add a photo" className="flex h-[52px] w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F3F1EC] disabled:opacity-40">
+              aria-label="Add a photo" className="flex h-[52px] w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F1F3F6] disabled:opacity-40">
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
             </button>
             <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
@@ -359,7 +359,7 @@ export default function EstimateApp({ businessName, taxRate, admin, start = "cha
             <textarea id="msg" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} rows={msgs.length <= 1 && !review ? 3 : 1}
               placeholder={mic.listening ? "Listening… tap the red button to stop" : changing ? "Tell me what to change" : mic.supported ? "Type, or tap the mic to talk" : "Describe the job"}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-2xl border-0 bg-[#F3F1EC] px-3.5 py-3 text-base outline-none focus:ring-2 focus:ring-brand" />
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-2xl border-0 bg-[#F1F3F6] px-3.5 py-3 text-base outline-none focus:ring-2 focus:ring-brand" />
             {mic.supported && (
               <button onClick={() => (mic.listening ? mic.stop() : mic.start(input))} disabled={busy}
                 aria-label={mic.listening ? "Stop listening" : "Talk"} aria-pressed={mic.listening}

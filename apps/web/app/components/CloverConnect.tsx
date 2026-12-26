@@ -21,7 +21,7 @@ function Row({ n, title, status, tone, children }: { n: number; title: string; s
   return (
     <div className="flex flex-col gap-3 p-[18px]">
       <div className="flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#ECEAE3] text-[13px] font-bold">{n}</span>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EEF0F3] text-[13px] font-bold">{n}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="text-[15px] font-semibold leading-tight">{title}</p>
           <p className={`flex items-center gap-1.5 text-[13px] font-medium ${INK[tone]}`}>
@@ -209,7 +209,7 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
             setNote(r?.sent ? "Test alert sent. Check the ntfy app on your phone." : r?.problem ?? "Couldn't send the test alert.");
           }} className="self-start text-[13px] font-semibold text-brand underline">Send a test alert to my phone</button>
           {bot && !bot.online && (
-            <div className="flex flex-col gap-2 rounded-2xl bg-[#F3F1EC] p-3.5">
+            <div className="flex flex-col gap-2 rounded-2xl bg-[#F1F3F6] p-3.5">
               <p className="text-[13px] font-semibold">To start it: open Terminal on the Mac, paste this, press Return.</p>
               <code className="select-all break-all rounded-xl bg-white px-3 py-2.5 font-mono text-[13px]">{START_CMD}</code>
               <button onClick={() => navigator.clipboard?.writeText(START_CMD).then(() => setNote("Copied. Paste it in Terminal on the Mac."))}
@@ -220,7 +220,7 @@ export default function CloverConnect({ businessName, admin }: { businessName: s
 
         {/* 2. The bot's own Clover login for this store */}
         <Row n={2} title={`Bot's Clover login for ${store?.name ?? businessName}`} tone={botTone} status={botStatus}>
-          <div className="flex flex-col gap-1 rounded-2xl bg-[#F3F1EC] px-3.5 py-3">
+          <div className="flex flex-col gap-1 rounded-2xl bg-[#F1F3F6] px-3.5 py-3">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Sign the bot in with</span>
             {editEmail === null ? (
               <span className="flex items-center justify-between gap-2">

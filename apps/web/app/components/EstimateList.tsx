@@ -21,10 +21,10 @@ export function describe(r: RecentItem): { tone: Tone; tag: string; sub: string;
 
 /** Tile colors: amber = unfinished, red = fix, blue = waiting on the customer, green = moving / paid. */
 const TILE: Record<Exclude<Bucket, "other">, { bg: string; fg: string; ring: string; icon: React.ReactNode }> = {
-  fix: { bg: "bg-bad-soft", fg: "text-bad", ring: "ring-[#C43A31]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 17h.01" /></> },
+  fix: { bg: "bg-bad-soft", fg: "text-bad", ring: "ring-[#D9453A]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 17h.01" /></> },
   draft: { bg: "bg-[#FDF0D5]", fg: "text-[#9A6A08]", ring: "ring-[#F2B33D]", icon: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /> },
-  yes: { bg: "bg-[#E4ECF7]", fg: "text-[#2B5FA8]", ring: "ring-[#2B5FA8]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-  deposit: { bg: "bg-[#E4ECF7]", fg: "text-[#2B5FA8]", ring: "ring-[#2B5FA8]", icon: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18" /></> },
+  yes: { bg: "bg-[#EAF0FD]", fg: "text-[#3B6FE0]", ring: "ring-[#3B6FE0]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+  deposit: { bg: "bg-[#EAF0FD]", fg: "text-[#3B6FE0]", ring: "ring-[#3B6FE0]", icon: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18" /></> },
   install: { bg: "bg-brand-soft", fg: "text-brand", ring: "ring-brand", icon: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></> },
   done: { bg: "bg-brand-soft", fg: "text-brand", ring: "ring-brand", icon: <path d="M5 12l5 5 9-10" /> },
 };

@@ -20,8 +20,8 @@ const STATUS: Record<string, [Tone, string]> = {
   test_run: ["warn", "Not added (test)"], failed: ["bad", "Not in Clover"], cancelled: ["plain", "Cancelled"],
 };
 const INSTALL: Record<string, [string, string]> = {
-  tentative: ["Penciled in", "bg-[#E4ECF7] text-[#2B5FA8]"], to_confirm: ["Planned", "bg-[#E4ECF7] text-[#2B5FA8]"],
-  confirmed: ["Confirmed", "bg-[#E4ECF7] text-[#2B5FA8]"], done: ["Done", "bg-[#ECEAE3] text-muted"],
+  tentative: ["Penciled in", "bg-[#EAF0FD] text-[#3B6FE0]"], to_confirm: ["Planned", "bg-[#EAF0FD] text-[#3B6FE0]"],
+  confirmed: ["Confirmed", "bg-[#EAF0FD] text-[#3B6FE0]"], done: ["Done", "bg-[#EEF0F3] text-muted"],
   failed: ["Not in Clover", "bg-bad-soft text-bad"], to_reschedule: ["Moving", "bg-warn-soft text-warn"],
 };
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("en-US", { timeZone: TZ, ...o });
@@ -161,14 +161,14 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     const isOpen = open === v.id;
     return (
       <li key={v.id} className={`${card} relative overflow-hidden p-4 pl-5 ${v.status === "cancelled" ? "opacity-60" : ""}`}>
-        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#2B5FA8]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
+        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#3B6FE0]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
         <button className="flex w-full items-start justify-between gap-3 text-left" onClick={() => { setOpen(isOpen ? null : v.id); setMoving(null); }} aria-expanded={isOpen}>
           <div className="min-w-0">
             <p className="font-display text-lg font-bold leading-tight">{timeOnly ? `${clock(v.starts_at)} – ${clock(new Date(Date.parse(v.starts_at) + v.minutes * 60_000).toISOString())}` : when(v.starts_at)}</p>
             <p className="truncate font-semibold">{v.first_name} {v.last_name} · {v.project_type}</p>
             <p className="truncate text-sm text-muted">{v.street}, {v.city}</p>
           </div>
-          {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#E4ECF7] px-2 py-[3px] text-[11px] font-bold text-[#2B5FA8]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
+          {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#EAF0FD] px-2 py-[3px] text-[11px] font-bold text-[#3B6FE0]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
         </button>
         {isOpen && details(v)}
       </li>
@@ -178,7 +178,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   const installRow = (i: Install) => (
     <li key={i.id}>
       <a href={`/estimates?id=${i.estimate_id}`} className={`${card} relative flex items-start justify-between gap-3 overflow-hidden p-4 pl-5`}>
-        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${i.status === "failed" ? "bg-bad" : "bg-[#2B5FA8]"}`} />
+        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${i.status === "failed" ? "bg-bad" : "bg-[#3B6FE0]"}`} />
         <div className="min-w-0">
           <p className="font-display text-lg font-bold leading-tight">{i.time ?? "Install"}</p>
           <p className="truncate font-semibold">{i.customer ?? "Customer"} · Install</p>
@@ -240,18 +240,18 @@ export default function VisitsList({ businessName }: { businessName: string }) {
             const inMonth = k.slice(0, 7) === m;
             const sel = k === focus;
             const chips = [
-              ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#C43A31] text-white" : "bg-[#2B5FA8] text-white" })),
+              ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#D9453A] text-white" : "bg-[#3B6FE0] text-white" })),
               ...dv.map((v) => {
                 const t = visitState(v, Date.now(), calendar).tone;
-                const cls = t === "bad" ? "bg-[#C43A31] text-white" : t === "plain" ? "bg-[#DEDBD2] text-ink" : t === "warn" ? "bg-[#F2B33D] text-ink" : t === "info" ? "bg-[#2B5FA8] text-white" : "bg-brand text-white";
+                const cls = t === "bad" ? "bg-[#D9453A] text-white" : t === "plain" ? "bg-[#DDE1E7] text-ink" : t === "warn" ? "bg-[#F2B33D] text-ink" : t === "info" ? "bg-[#3B6FE0] text-white" : "bg-brand text-white";
                 return { key: v.id, text: firstName(v), cls };
               }),
             ];
             return (
               <button key={k} onClick={() => { setFocus(k); setOpen(null); }} aria-pressed={sel}
                 aria-label={`${label(k, { weekday: "long", month: "long", day: "numeric" })}${dv.length ? `: ${dv.map((v) => `${v.first_name} ${v.last_name}`).join(", ")}` : ""}${di.length ? `, ${di.length} install${di.length > 1 ? "s" : ""}` : ""}`}
-                className={`flex min-h-[58px] min-w-0 flex-col rounded-[10px] p-[3px] transition ${sel ? "bg-ink text-white" : k === today ? "bg-brand-soft" : ""}`}>
-                <span className={`px-[3px] text-left text-[12px] ${sel ? "font-bold text-white" : !inMonth ? "font-semibold text-[#B9B5AA]" : k === today ? "font-bold text-brand" : "font-semibold"}`}>{Number(k.slice(8))}</span>
+                className={`flex min-h-[58px] min-w-0 flex-col rounded-[10px] p-[3px] transition ${sel ? "bg-brand text-white" : k === today ? "bg-brand-soft" : ""}`}>
+                <span className={`px-[3px] text-left text-[12px] ${sel ? "font-bold text-white" : !inMonth ? "font-semibold text-[#B6BCC5]" : k === today ? "font-bold text-brand" : "font-semibold"}`}>{Number(k.slice(8))}</span>
                 {chips.slice(0, 2).map((c) => chip(c.key, c.text, c.cls))}
                 {chips.length > 2 && <span className={`px-[3px] text-left text-[9px] font-bold ${sel ? "text-white/70" : "text-muted"}`}>+{chips.length - 2} more</span>}
               </button>
@@ -260,9 +260,9 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 px-1.5 pb-0.5 pt-2 text-[11px] font-semibold text-muted">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-brand" />Visit</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#2B5FA8]" />Install</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#C43A31]" />{calendar === "google" ? "Not on calendar" : "Not on Clover"}</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#DEDBD2]" />Done</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#3B6FE0]" />Install</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#D9453A]" />{calendar === "google" ? "Not on calendar" : "Not on Clover"}</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#DDE1E7]" />Done</span>
         </div>
       </div>
     );
@@ -290,7 +290,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
             <button onClick={() => step(1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Next month">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg></button>
           </>}
-          <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-[#ECEAE3] p-1 text-[12px] font-semibold" role="tablist">
+          <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-[#EEF0F3] p-1 text-[12px] font-semibold" role="tablist">
             {(["calendar", "list"] as View[]).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
                 className={`h-7 rounded-lg px-3 transition ${view === v ? "bg-white shadow-[0_1px_3px_rgba(20,24,27,.12)]" : "text-muted"}`}>{v === "calendar" ? "Month" : "List"}</button>
@@ -366,7 +366,7 @@ function Reschedule({ visit, store, signature, onDone }: { visit: Visit; store: 
   const note = done ? `Hi ${visit.first_name.replace(/^TEST\s+/i, "")}, this is ${store}. Your free measure and estimate is now ${done.when}. Reply here if that time doesn't work.${signature ? `\n\n${signature}` : " Thank you!"}` : "";
   const digits = visit.phone.replace(/\D/g, "");
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-[#F3F1EC] p-3">
+    <div className="flex flex-col gap-3 rounded-2xl bg-[#F1F3F6] p-3">
       <p className="font-semibold">Move to…</p>
       {!days && <p className="text-muted">Loading open times…</p>}
       {days && !other && (
@@ -405,12 +405,12 @@ function Reschedule({ visit, store, signature, onDone }: { visit: Visit; store: 
       {pick && (
         <Sheet onClose={() => setPick(null)}>
           <p className="font-display text-[22px] font-bold leading-tight">Move {name}?</p>
-          <div className="flex flex-col gap-2 rounded-2xl bg-[#F3F1EC] p-4 text-[15px]">
+          <div className="flex flex-col gap-2 rounded-2xl bg-[#F1F3F6] p-4 text-[15px]">
             <p className="text-muted line-through">{whenText(visit.starts_at)}</p>
             <p className="font-semibold">→ {pick.when}</p>
           </div>
           <label className="flex items-start gap-3 text-[15px]">
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#1F6B45]" />
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#0E8A5F]" />
             <span>I&apos;ve checked this new time with the customer.</span>
           </label>
           <button disabled={!checked || busy} onClick={save} className={btnPrimary}>{busy ? "Moving…" : "Move visit"}</button>

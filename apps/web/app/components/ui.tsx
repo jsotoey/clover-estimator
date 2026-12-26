@@ -18,12 +18,12 @@ export const btnPillBrand =
 /** White card: soft shadow instead of a hard border. */
 export const card = "rounded-[24px] bg-white shadow-[0_1px_2px_rgba(20,24,27,.05),0_8px_24px_rgba(20,24,27,.05)]";
 /** Dark hero card for "what's next". */
-export const heroCard = "rounded-[22px] bg-[#14181B] text-white shadow-[0_10px_30px_rgba(20,24,27,.18)]";
+export const heroCard = "rounded-[22px] bg-[#12171C] text-white shadow-[0_10px_30px_rgba(20,24,27,.18)]";
 
 /** Segmented progress bar: Sent → Accepted → Deposit → Install → Paid. */
 export function Progress({ steps, done, dark, tone = "good", labels }: { steps: string[]; done: number; dark?: boolean; tone?: Tone; labels?: boolean }) {
   const on = tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : dark ? "bg-[#7FD1A3]" : "bg-brand";
-  const off = dark ? "bg-white/15" : "bg-[#E6E3DA]";
+  const off = dark ? "bg-white/15" : "bg-[#E6E9EE]";
   return (
     <div className="flex flex-col gap-1.5" role="img" aria-label={`${done} of ${steps.length} steps done${done < steps.length ? `, next: ${steps[done]}` : ""}`}>
       <div className="flex gap-1">
@@ -42,7 +42,7 @@ export function Progress({ steps, done, dark, tone = "good", labels }: { steps: 
 
 /** Round initials badge for a customer. */
 export function Avatar({ text, tone = "plain" }: { text: string; tone?: Tone }) {
-  const cls = { good: "bg-brand-soft text-brand-dark", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad", plain: "bg-[#ECEAE3] text-ink" }[tone];
+  const cls = { good: "bg-brand-soft text-brand-dark", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad", plain: "bg-[#EEF0F3] text-ink" }[tone];
   return <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-bold ${cls}`}>{text}</span>;
 }
 
@@ -55,7 +55,7 @@ const toneCls: Record<Tone, string> = {
   good: "bg-brand-soft text-brand-dark",
   warn: "bg-warn-soft text-warn",
   bad: "bg-bad-soft text-bad",
-  plain: "bg-[#ECEAE3] text-muted",
+  plain: "bg-[#EEF0F3] text-muted",
 };
 export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-[3px] text-[11px] font-bold ${toneCls[tone]}`}>{children}</span>;

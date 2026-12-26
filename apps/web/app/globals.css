@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
 @theme {
+  --color-brand: #0E8A5F;
+  --color-brand-dark: #0A6B49;
+  --color-brand-soft: #E6F6EF;
+  --color-ink: #12171C;
+  --color-muted: #6B7480;
+  --color-line: #E8EBEF;
+  --color-edge: #D7DCE2;
+  --color-paper: #F7F8FA;
+  --color-warn: #B45309;
+  --color-warn-soft: #FEF3E2;
+  --color-bad: #C2362B;
+  --color-bad-soft: #FDECEA;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter Variable", sans-serif;
+}
+
+@keyframes ce-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(163 38 27 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(163 38 27 / 0); } }
+.ce-recording { animation: ce-pulse 1.4s ease-in-out infinite; }
+
+html, body { max-width: 100%; overflow-x: clip; }
+
+.legacy-theme {
   --color-brand: #1F6B45;
   --color-brand-dark: #14492F;
   --color-brand-soft: #E3EFE7;
@@ -13,11 +35,4 @@
   --color-warn-soft: #FBEEDC;
   --color-bad: #A3261B;
   --color-bad-soft: #FBE9E6;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter Variable", sans-serif;
 }
-
-@keyframes ce-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(163 38 27 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(163 38 27 / 0); } }
-.ce-recording { animation: ce-pulse 1.4s ease-in-out infinite; }
-
-html, body { max-width: 100%; overflow-x: clip; }

@@ -118,8 +118,8 @@ export default function TodayView({ businessName, admin }: { businessName: strin
       : <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
     return (
       <button onClick={() => setPanel(on ? "none" : key)} aria-expanded={on}
-        className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${tone === "bad" && n ? "ring-2 ring-[#F4CFC9]" : ""} ${on ? (tone === "bad" ? "!ring-[#C43A31]" : "ring-2 ring-[#2B5FA8]") : ""}`}>
-        <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${tone === "bad" ? (n ? "bg-[#FBE4E0] text-[#C43A31]" : "bg-brand-soft text-brand") : "bg-[#E4ECF7] text-[#2B5FA8]"}`}>
+        className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${tone === "bad" && n ? "ring-2 ring-[#F9D5D1]" : ""} ${on ? (tone === "bad" ? "!ring-[#D9453A]" : "ring-2 ring-[#3B6FE0]") : ""}`}>
+        <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${tone === "bad" ? (n ? "bg-[#FDECEA] text-[#D9453A]" : "bg-brand-soft text-brand") : "bg-[#EAF0FD] text-[#3B6FE0]"}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">{tone === "bad" && !n ? <path d="M5 12l5 5 9-10" /> : icon}</svg>
         </span>
         <span className="font-display text-[26px] font-bold leading-none tabular-nums">{loading ? "–" : n}</span>
@@ -163,22 +163,22 @@ export default function TodayView({ businessName, admin }: { businessName: strin
         <div className="grid grid-cols-2 gap-2.5">
           {/* Next up: green = what's next */}
           {next ? (
-            <div className="col-span-2 flex flex-col gap-2.5 rounded-[22px] bg-brand p-4 text-white shadow-[0_10px_24px_rgba(31,107,69,.28)]">
+            <div className="col-span-2 flex flex-col gap-2.5 rounded-[26px] bg-gradient-to-br from-[#DDF5EA] to-[#EAF0FD] p-4 text-ink shadow-[0_1px_2px_rgba(20,24,27,.05),0_8px_24px_rgba(14,138,95,.12)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-white/80">Next up · {dayLabel(next.day, today)} {next.time}</span>
-                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-bold">{next.kind === "install" ? "Install" : "Visit"}</span>
+                <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-brand-dark">Next up · {dayLabel(next.day, today)} {next.time}</span>
+                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-bold text-brand-dark">{next.kind === "install" ? "Install" : "Visit"}</span>
               </div>
               <p className="font-display text-[24px] font-bold leading-tight">{next.who.replace(/\s+TEST$/i, "")}</p>
-              <p className="-mt-1 text-[14px] text-white/85">{[next.what.replace(/^Free measure · /, ""), next.where].filter(Boolean).join(" · ")}</p>
+              <p className="-mt-1 text-[14px] text-muted">{[next.what.replace(/^Free measure · /, ""), next.where].filter(Boolean).join(" · ")}</p>
               <div className="mt-0.5 grid grid-cols-3 gap-2">
                 <a href={`https://maps.google.com/?q=${encodeURIComponent(next.where)}`} target="_blank" rel="noreferrer"
-                  className="flex h-11 items-center justify-center rounded-xl bg-white/15 text-[14px] font-semibold">Map</a>
+                  className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Map</a>
                 {next.phone
-                  ? <a href={`tel:${next.phone.replace(/\D/g, "")}`} className="flex h-11 items-center justify-center rounded-xl bg-white/15 text-[14px] font-semibold">Call</a>
-                  : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-white/15 text-[14px] font-semibold">Details</a>}
+                  ? <a href={`tel:${next.phone.replace(/\D/g, "")}`} className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Call</a>
+                  : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-white/80 text-[14px] font-semibold text-ink">Details</a>}
                 {next.visitId
-                  ? <a href={`/new?visit=${next.visitId}`} className="flex h-11 items-center justify-center rounded-xl bg-white text-[14px] font-bold text-brand">Estimate</a>
-                  : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-white text-[14px] font-bold text-brand">Open</a>}
+                  ? <a href={`/new?visit=${next.visitId}`} className="flex h-11 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">Estimate</a>
+                  : <a href={next.href} className="flex h-11 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">Open</a>}
               </div>
             </div>
           ) : (
@@ -231,7 +231,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
                 <span className={`text-center text-[11px] font-semibold ${i === 0 ? "text-brand" : "text-muted"}`}>{d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" })}</span>
                 <span className="text-center font-display text-[16px] font-bold">{d.getUTCDate()}</span>
                 {list.slice(0, 2).map((x) => (
-                  <span key={x.key} className={`truncate rounded-[6px] px-1 py-[3px] text-[9px] font-bold leading-tight text-white ${x.problem ? "bg-[#C43A31]" : x.kind === "install" ? "bg-[#2B5FA8]" : "bg-brand"}`}>
+                  <span key={x.key} className={`truncate rounded-[6px] px-1 py-[3px] text-[9px] font-bold leading-tight text-white ${x.problem ? "bg-[#D9453A]" : x.kind === "install" ? "bg-[#3B6FE0]" : "bg-brand"}`}>
                     {x.kind === "install" ? "Install" : first(x.who)}
                   </span>
                 ))}

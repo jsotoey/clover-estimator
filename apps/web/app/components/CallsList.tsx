@@ -78,7 +78,7 @@ function Dashboard({ calls }: { calls: CallRow[] }) {
       </div>
       <div className={`${card} p-4`}>
         <p className="mb-2 text-[13px] font-semibold">What the calls turned into</p>
-        <div className="flex h-3 overflow-hidden rounded-full bg-[#ECEAE3]" role="img" aria-label="Mix of calls">
+        <div className="flex h-3 overflow-hidden rounded-full bg-[#EEF0F3]" role="img" aria-label="Mix of calls">
           {counts.filter((m) => m.n).map((m) => <div key={m.key} className={m.color} style={{ width: `${(m.n / total) * 100}%` }} />)}
         </div>
         <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
@@ -137,7 +137,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
     const tone = toneOf(c);
     const why = whyOf.get(c.id);
     return (
-      <li key={c.id} className={`${card} overflow-hidden ${c.urgent && !c.handled ? "ring-2 ring-[#F4CFC9]" : ""}`}>
+      <li key={c.id} className={`${card} overflow-hidden ${c.urgent && !c.handled ? "ring-2 ring-[#F9D5D1]" : ""}`}>
         <button className="flex w-full items-center gap-3 p-3.5 text-left" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen}>
           <Avatar text={initials(c.caller_name) || "?"} tone={tone} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -176,7 +176,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
   const seg = (k: "todo" | "all", label: string, n: number) => (
     <button key={k} onClick={() => setTab(k)} aria-pressed={view === k}
       className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition ${view === k ? "bg-ink text-white" : "text-muted"}`}>
-      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white/20" : "bg-[#ECEAE3]"}`}>{n}</span>
+      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white/20" : "bg-[#EEF0F3]"}`}>{n}</span>
     </button>
   );
 
@@ -190,7 +190,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
             <button onClick={() => setStats(!stats)} aria-expanded={stats} className="flex w-full items-center gap-3 p-3.5 text-left">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">{booked} booked · {usage.left} min left</span>
-                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#ECEAE3]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} /></span>
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#EEF0F3]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} /></span>
               </span>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-muted transition ${stats ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
             </button>

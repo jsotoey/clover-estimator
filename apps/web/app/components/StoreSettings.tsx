@@ -58,7 +58,7 @@ export default function StoreSettings({ id, onSaved }: { id: number; onSaved?: (
 
       <SectionLabel>Installs</SectionLabel>
       <label className="flex items-center gap-3 text-sm font-semibold">
-        <input type="checkbox" className="h-5 w-5 accent-[#1F6B45]" checked={s.bookInstalls} onChange={(e) => set("bookInstalls", e.target.checked)} />
+        <input type="checkbox" className="h-5 w-5 accent-[#0E8A5F]" checked={s.bookInstalls} onChange={(e) => set("bookInstalls", e.target.checked)} />
         When a deposit is paid, pencil in the install
       </label>
       {s.bookInstalls && (
