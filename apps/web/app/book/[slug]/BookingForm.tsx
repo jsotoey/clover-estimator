@@ -75,6 +75,17 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
 
   // What's finished, for the checkmarks and the summary.
   const doneProject = !!f.projectType && f.details.trim().length >= 5;
+  /** When the street is typed and town or ZIP is empty, fill them in from the map and fix the street's spelling. */
+  async function finishAddress() {
+    const street = f.street.trim();
+    if (street.length < 5 || (f.city.trim() && /^\d{5}$/.test(f.zip.trim()))) return;
+    try {
+      const r = await fetch(`/api/address/lookup?q=${encodeURIComponent([street, f.city.trim(), f.zip.trim()].filter(Boolean).join(", "))}`);
+      const j = (await r.json()) as { found?: boolean; street?: string; city?: string; zip?: string; exact?: boolean };
+      if (!j.found) return;
+      setF((x) => ({ ...x, street: j.exact && j.street ? j.street : x.street, city: x.city.trim() || j.city || "", zip: /^\d{5}$/.test(x.zip.trim()) ? x.zip : j.zip || "" }));
+    } catch { /* typing it by hand still works */ }
+  }
   const doneAddress = f.street.trim().length >= 4 && f.city.trim().length >= 2 && /^\d{5}$/.test(f.zip.trim());
   const doneTime = !!start;
   const doneContact = !!f.firstName.trim() && !!f.lastName.trim() && digits(f.phone).length === 10 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
@@ -300,7 +311,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
 
           <Step n={2} title="Where's the job?" done={doneAddress}>
             <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-              <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} placeholder="123 Main St" /></Field>
+              <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} onBlur={finishAddress} placeholder="123 Main St" /></Field>
               <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
               <Field label="Town"><input className={input} autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Union" /></Field>
               <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>

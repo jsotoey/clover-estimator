@@ -1,0 +1,39 @@
+/**
+ * Finish an address for the caller: from a street and town (or just a ZIP) to the full, checked address.
+ * Uses Google's Geocoding API (needs GOOGLE_MAPS_API_KEY). Without the key it says so and nothing breaks:
+ * callers just keep asking the old way.
+ */
+export interface Found { street: string; city: string; state: string; zip: string; formatted: string; exact: boolean }
+export type Lookup = { ok: true; found: Found } | { ok: false; reason: "no-key" | "not-found" | "error" | "too-short" };
+
+interface Comp { long_name: string; short_name: string; types: string[] }
+interface GResult { formatted_address: string; address_components: Comp[]; partial_match?: boolean; geometry?: { location_type?: string } }
+
+/** Pure: turn one Geocoding result into our address parts. */
+export function parseResult(r: GResult): Found {
+  const get = (t: string, short = false) => { const c = r.address_components.find((x) => x.types.includes(t)); return c ? (short ? c.short_name : c.long_name) : ""; };
+  const street = [get("street_number"), get("route", true)].filter(Boolean).join(" ");
+  const city = get("locality") || get("sublocality") || get("postal_town") || get("neighborhood");
+  const exact = !!get("street_number") && !r.partial_match;
+  return { street, city, state: get("administrative_area_level_1", true), zip: get("postal_code"), formatted: r.formatted_address.replace(/, USA$/, ""), exact };
+}
+
+/** Lean toward the NJ/NY area so "123 Main St" finds the Main St near the shop first. */
+const BOUNDS = "40.2,-74.8|41.2,-73.5";
+
+export async function lookupAddress(text: string, fetcher: typeof fetch = fetch): Promise<Lookup> {
+  const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "no-key" };
+  const q = text.trim();
+  if (q.length < 5) return { ok: false, reason: "too-short" };
+  try {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&components=country:US&bounds=${encodeURIComponent(BOUNDS)}&key=${key}`;
+    const r = await fetcher(url);
+    if (!r.ok) return { ok: false, reason: "error" };
+    const j = (await r.json()) as { status: string; results?: GResult[] };
+    if (j.status === "ZERO_RESULTS" || !j.results?.length) return { ok: false, reason: "not-found" };
+    if (j.status !== "OK") return { ok: false, reason: "error" };
+    const found = parseResult(j.results[0]);
+    return found.zip || found.city ? { ok: true, found } : { ok: false, reason: "not-found" };
+  } catch { return { ok: false, reason: "error" }; }
+}
