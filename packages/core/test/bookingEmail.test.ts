@@ -23,6 +23,14 @@ describe("booking emails", () => {
     expect(ics).toContain("DTEND:20261126T134500Z");
     expect(ics).toContain("LOCATION:130 North Avenue\\, Hillside 07205");
   });
+  it("confirmation invites photos and details on the private visit link, but not on a moved-time email", () => {
+    const url = "https://app.example/manage/abc";
+    const e = customerConfirmation({ id: "abc", storeName: "Leal", s, b, manageUrl: url });
+    expect(e.text).toContain(`Add photos or details about the job here: ${url}`);
+    expect(e.html).toContain("Add photos or details about the job");
+    expect(customerConfirmation({ id: "abc", storeName: "Leal", s, b, manageUrl: url, variant: "moved" }).text).not.toContain("Add photos or details");
+    expect(customerConfirmation({ id: "abc", storeName: "Leal", s, b }).text).not.toContain("Add photos or details");
+  });
   it("shop notice escapes the customer's text and links the app", () => {
     const e = shopNotice({ storeName: "Leal Glass", s, b, photos: 2, appUrl: "https://app.example/visits" })!;
     expect(e.to).toBe("shop@example.com");

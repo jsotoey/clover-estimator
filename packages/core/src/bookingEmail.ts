@@ -99,6 +99,7 @@ export function customerConfirmation(o: { id: string; storeName: string; s: Book
     `Where: ${addr}`,
     `Project: ${b.projectType}`, "",
     `We'll measure, go over options with you, and send you a written estimate after the visit. No cost and no deposit.`, "",
+    ...(o.manageUrl && !moved ? [`Want to help us prepare? Add photos or details about the job here: ${o.manageUrl}`, ""] : []),
     policy.text, "",
     `Add it to your calendar:`, `Google: ${links.google}`, `Outlook: ${links.outlook}`, `Apple: open the visit.ics file attached`, "",
     signatureText(s, o.storeName), ...(s.websiteUrl ? [s.websiteUrl] : []),
@@ -107,6 +108,7 @@ export function customerConfirmation(o: { id: string; storeName: string; s: Book
     `<p style="margin:0 0 16px;font-size:15px">${moved ? "New time for your free measure with" : "Free measure with"} <b>${esc(o.storeName)}</b>.</p>
 <table style="border-collapse:collapse;margin:0 0 16px">${row(moved ? "New time" : "When", `${esc(day)} at ${esc(time)}`)}${row("Where", esc(addr))}${row("Project", esc(b.projectType))}</table>
 <p style="margin:0 0 12px;font-size:15px;line-height:1.5">We'll measure, go over options with you, and send you a written estimate after the visit. No cost and no deposit.</p>
+${o.manageUrl && !moved ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Want to help us prepare? <a href="${esc(o.manageUrl)}" style="color:#1F6B45;font-weight:600">Add photos or details about the job</a>. It can help us fix it on the spot.</p>` : ""}
 <p style="margin:0 0 8px;font-size:14px;font-weight:700">Add it to your calendar</p>
 <div style="margin:0 0 16px">${calBtn(links.google, "Google Calendar")}${calBtn(links.outlook, "Outlook")}<span style="display:inline-block;font-size:13px;color:#5C665F">Apple: open the attached visit.ics</span></div>
 <p style="margin:0;font-size:15px;line-height:1.5">${policy.html}</p>${signatureHtml(s, o.storeName)}`,

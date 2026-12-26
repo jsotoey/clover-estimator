@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { DaySlots } from "@ce/core";
+import { toCloverJpeg } from "@/lib/photos";
 
 interface Info {
   store: string; phone: string | null; changeHours: number; accent: string | null; website: string | null; firstName: string;
-  cancelled: boolean; past: boolean; day: string; time: string; address: string; selfServe: boolean; bookUrl: string; days: DaySlots[];
+  cancelled: boolean; past: boolean; day: string; time: string; address: string; photoCount: number; selfServe: boolean; bookUrl: string; days: DaySlots[];
 }
 const dayFmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -17,6 +18,9 @@ export default function ManageVisit({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [result, setResult] = useState("");
+  const [note, setNote] = useState("");
+  const [pics, setPics] = useState<{ file: File; url: string }[]>([]);
+  const [sent, setSent] = useState("");
 
   async function load() {
     const r = await fetch(`/api/manage/${id}`, { cache: "no-store" });
@@ -34,6 +38,28 @@ export default function ManageVisit({ id }: { id: string }) {
     setBusy(false);
     if (!r.ok) { setErr(j.error ?? "That didn't work. Please call or text us."); if (r.status === 409) void load(); return; }
     setResult(done(j)); setMode(""); void load();
+  }
+
+  async function pick(list: FileList | null) {
+    if (!list) return;
+    setErr("");
+    const room = Math.max(0, 8 - (info?.photoCount ?? 0) - pics.length);
+    for (const file of Array.from(list).slice(0, room)) {
+      try { const jpg = await toCloverJpeg(file); setPics((p) => [...p, { file: jpg, url: URL.createObjectURL(jpg) }]); }
+      catch { setErr("One photo couldn't be read. Try a different one."); }
+    }
+  }
+  async function sendExtras() {
+    setBusy(true); setErr(""); setSent("");
+    const body = new FormData();
+    body.append("note", note);
+    for (const p of pics) body.append("photos", p.file, p.file.name);
+    const r = await fetch(`/api/manage/${id}/extras`, { method: "POST", body });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) { setErr(j.error ?? "That didn't work. Please try again or call us."); return; }
+    setSent("Thank you. We got it and the team will see it before the visit.");
+    setPics([]); setNote(""); void load();
   }
 
   if (missing) return <main className="mx-auto max-w-md p-6"><h1 className="text-2xl font-bold">We can&apos;t find that visit</h1><p className="mt-2 text-neutral-600">Please check the link in your email, or call the business.</p></main>;
@@ -56,6 +82,25 @@ export default function ManageVisit({ id }: { id: string }) {
           <p className="mt-1 text-[15px] text-neutral-600">{info.address}</p>
           <p className="mt-1 text-[15px] text-neutral-600">Free measure, about 30 minutes. No cost and no deposit.</p>
         </div>
+      )}
+      {!info.cancelled && !info.past && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+          <p className="font-bold">Add photos and details</p>
+          <p className="text-[15px] text-neutral-600">Photos of the window or glass, and anything else we should know, help us come prepared and may let us fix it on the spot. {info.photoCount > 0 ? `You have ${info.photoCount} photo${info.photoCount > 1 ? "s" : ""} with us already.` : ""}</p>
+          <label className={`${btn} cursor-pointer border border-neutral-300 bg-white`}>
+            Add photos
+            <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
+          </label>
+          {pics.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {pics.map((p) => <img key={p.url} src={p.url} alt="Your photo" className="h-16 w-16 rounded-lg object-cover" />)}
+            </div>
+          )}
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={3} placeholder="Anything else? Other glass work, window type, parking, who to ask for…"
+            className="w-full rounded-xl border border-neutral-300 p-3 text-[15px]" />
+          <button disabled={busy || (pics.length === 0 && !note.trim())} className={btn} style={{ background: accent, color: "#fff" }} onClick={sendExtras}>{busy ? "Sending…" : "Send to the team"}</button>
+          {sent && <p role="status" className="text-[15px] font-semibold text-green-800">{sent}</p>}
+        </section>
       )}
       {info.cancelled && <a href={info.bookUrl} className={btn} style={{ background: accent, color: "#fff" }}>Pick a new time</a>}
 

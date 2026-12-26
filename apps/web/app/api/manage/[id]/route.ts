@@ -28,13 +28,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const start = new Date(v.starts_at).getTime();
   const w = changeWindow(start, Date.now(), s.changeHours);
   const self = w.selfServe && v.status !== "cancelled" && !!s.googleCalendarId; // Clover-calendar stores can't be changed by the customer yet
+  const photoCount = Number((await db().query<{ n: string }>(`SELECT count(*) AS n FROM files WHERE booking_id = $1 AND kind = 'photo'`, [id])).rows[0].n);
   const days = self ? openSlots(s, Date.now(), await busyTimes(v.merchant_id, db(), id)) : [];
   return Response.json({
     store: v.name, phone: s.phone, changeHours: s.changeHours, timeZone: s.timeZone, accent: s.accent, website: s.websiteUrl,
     firstName: v.first_name, cancelled: v.status === "cancelled", past: start < Date.now(), minutes: v.minutes,
     day: longDate(new Date(start).toISOString(), s.timeZone), time: zonedClock(start, s.timeZone),
     address: fullAddress({ street: v.street, unit: v.unit ?? undefined, city: v.city, zip: v.zip }),
-    selfServe: self, bookUrl: `/book/${v.slug}`, days,
+    photoCount, selfServe: self, bookUrl: `/book/${v.slug}`, days,
   }, { headers: { "cache-control": "no-store" } });
 }
 
