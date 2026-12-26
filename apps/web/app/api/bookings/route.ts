@@ -1,9 +1,10 @@
 import { bookingSettings } from "@ce/core";
 import { db } from "@/lib/db";
+import { publicOrigin } from "@/lib/origin";
 import { ensureMerchants, getSession, unauthorized } from "@/lib/session";
 
 /** The signed-in store's online bookings: upcoming first, then the last two weeks. */
-export async function GET() {
+export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return unauthorized();
   await ensureMerchants();
@@ -29,5 +30,5 @@ export async function GET() {
      FROM installs i JOIN estimates e ON e.id = i.estimate_id LEFT JOIN crews c ON c.id = i.crew_id JOIN merchants mm ON mm.id = i.merchant_id
      WHERE i.merchant_id = $1 AND i.install_date >= (now() AT TIME ZONE 'America/New_York')::date - 14
      ORDER BY i.install_date LIMIT 200`, [s.merchant.id]);
-  return Response.json({ bookings: rows, installs, bookingUrl: m[0]?.on ? `/book/${m[0].slug}` : null, calendar: bs.googleCalendarId ? "google" : "clover", signature: bs.signature });
+  return Response.json({ bookings: rows, installs, bookingUrl: m[0]?.on ? `/book/${m[0].slug}` : null, calendar: bs.googleCalendarId ? "google" : "clover", signature: bs.signature, manageBase: publicOrigin(req) });
 }

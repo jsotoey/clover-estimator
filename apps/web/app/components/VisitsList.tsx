@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import MessageSettings from "./MessageSettings";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, btnPrimary, type Tone } from "./ui";
 
-interface Visit {
+export interface Visit {
   id: string; starts_at: string; minutes: number; first_name: string; last_name: string; email: string; phone: string;
   street: string; unit: string | null; city: string; zip: string; project_type: string; details: string;
   status: string; error: string | null; photos: string[];
@@ -14,7 +14,7 @@ interface Install { id: string; estimate_id: string; date: string; status: strin
 interface DaySlots { date: string; slots: { start: string; label: string }[] }
 type View = "calendar" | "list";
 
-const TZ = "America/New_York";
+export const TZ = "America/New_York";
 const STATUS: Record<string, [Tone, string]> = {
   to_book: ["warn", "Waiting to add to Clover"], booking: ["warn", "Adding to Clover"], booked: ["good", "On Clover calendar"],
   test_run: ["warn", "Not added (test)"], failed: ["bad", "Not in Clover"], cancelled: ["plain", "Cancelled"],
@@ -163,15 +163,14 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     return (
       <li key={v.id} className={`${card} relative overflow-hidden p-4 pl-5 ${v.status === "cancelled" ? "opacity-60" : ""}`}>
         <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#3B6FE0]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
-        <button className="flex w-full items-start justify-between gap-3 text-left" onClick={() => { setOpen(isOpen ? null : v.id); setMoving(null); }} aria-expanded={isOpen}>
+        <a className="flex w-full items-start justify-between gap-3 text-left" href={`/visits/${v.id}`}>
           <div className="min-w-0">
             <p className="font-display text-lg font-bold leading-tight">{timeOnly ? `${clock(v.starts_at)} – ${clock(new Date(Date.parse(v.starts_at) + v.minutes * 60_000).toISOString())}` : when(v.starts_at)}</p>
             <p className="truncate font-semibold">{v.first_name} {v.last_name} · {v.project_type}</p>
             <p className="truncate text-sm text-muted">{v.street}, {v.city}</p>
           </div>
           {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#EAF0FD] px-2 py-[3px] text-[11px] font-bold text-[#3B6FE0]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
-        </button>
-        {isOpen && details(v)}
+        </a>
       </li>
     );
   };
@@ -332,7 +331,7 @@ function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () =
   );
 }
 
-function Reschedule({ visit, store, signature, onDone }: { visit: Visit; store: string; signature: string | null; onDone: (msg?: string) => void }) {
+export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; store: string; signature: string | null; onDone: (msg?: string) => void }) {
   const [days, setDays] = useState<DaySlots[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [other, setOther] = useState(false);
