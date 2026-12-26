@@ -54,6 +54,33 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   const [done, setDone] = useState<Done | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   type Back = { firstName: string; lastName: string; addresses: { street: string; unit: string; city: string; zip: string }[] };
+  const [addrQ, setAddrQ] = useState("");
+  const [sugs, setSugs] = useState<{ id: string; text: string }[]>([]);
+  const [manual, setManual] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const typeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** One line: suggestions appear as they type; tapping one fills street, town and ZIP and shows it to confirm. */
+  function typeAddress(v: string) {
+    setAddrQ(v); setErr("");
+    setF((x) => ({ ...x, street: "", city: "", zip: "" }));
+    if (typeTimer.current) clearTimeout(typeTimer.current);
+    if (v.trim().length < 3) { setSugs([]); return; }
+    typeTimer.current = setTimeout(async () => {
+      try {
+        const j = await (await fetch(`/api/address/lookup?suggest=${encodeURIComponent(v)}`, { cache: "no-store" })).json();
+        if (!j.ok) { setSugs([]); setManual(true); return; } // suggestions unavailable: fall back to the plain fields
+        setSugs(j.suggestions ?? []);
+      } catch { setSugs([]); }
+    }, 250);
+  }
+  async function pickSuggestion(sg: { id: string; text: string }) {
+    setPicking(true); setSugs([]);
+    try {
+      const j = await (await fetch(`/api/address/lookup?place_id=${encodeURIComponent(sg.id)}`, { cache: "no-store" })).json();
+      if (j.found) { setF((x) => ({ ...x, street: j.street, city: j.city, zip: j.zip })); setAddrQ(`${j.street}, ${j.city}, ${j.state} ${j.zip}`); }
+      else { setAddrQ(sg.text); setManual(true); }
+    } catch { setAddrQ(sg.text); setManual(true); } finally { setPicking(false); }
+  }
   const [backPhone, setBackPhone] = useState("");
   const [back, setBack] = useState<Back | null>(null);
   const [backMsg, setBackMsg] = useState("");
@@ -67,7 +94,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       else setBackMsg("We don't have that number yet. Fill in the steps below and we'll remember you next time.");
     } catch { setBackMsg("Couldn't check just now. You can fill in the steps below."); }
   }
-  const useAddress = (a: Back["addresses"][number]) => { setF((x) => ({ ...x, street: a.street, unit: a.unit, city: a.city, zip: a.zip })); setBack(null); setBackMsg("Address filled in below. Change it any time."); };
+  const useAddress = (a: Back["addresses"][number]) => { setF((x) => ({ ...x, street: a.street, unit: a.unit, city: a.city, zip: a.zip })); setAddrQ(`${a.street}, ${a.city} ${a.zip}`); setBack(null); setBackMsg("Address filled in below. Change it any time."); };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setF({ ...f, [k]: e.target.value }); setErr(""); };
   const serviceName = service.toLowerCase().replace(/&/g, "and");
 
@@ -346,12 +373,33 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
           </Step>
 
           <Step n={2} title="Where's the job?" done={doneAddress}>
-            <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-              <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} onBlur={finishAddress} placeholder="123 Main St" /></Field>
-              <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
-              <Field label="Town"><input className={input} autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Union" /></Field>
-              <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>
-            </div>
+            {!manual ? (
+              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                <div className="relative">
+                  <Field label="Job address">
+                    <input className={input} autoComplete="off" autoCorrect="off" value={addrQ} onChange={(e) => typeAddress(e.target.value)} placeholder="Start typing the address" aria-autocomplete="list" />
+                  </Field>
+                  {sugs.length > 0 && (
+                    <ul className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-xl border border-edge bg-white shadow-lg" role="listbox">
+                      {sugs.map((sg) => (
+                        <li key={sg.id}><button type="button" role="option" aria-selected="false" onClick={() => pickSuggestion(sg)} className="block w-full px-3 py-2.5 text-left text-sm hover:bg-black/5">{sg.text}</button></li>
+                      ))}
+                    </ul>
+                  )}
+                  {picking && <p className="mt-1 text-sm text-muted">Checking address…</p>}
+                  {doneAddress && !picking && <p className="mt-1 text-sm font-semibold text-[var(--accent)]" role="status">✓ Confirmed: {f.street}, {f.city} {f.zip}</p>}
+                  <button type="button" onClick={() => setManual(true)} className="mt-1 text-sm text-muted underline">Can't find it? Enter it yourself</button>
+                </div>
+                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} onBlur={finishAddress} placeholder="123 Main St" /></Field>
+                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
+                <Field label="Town"><input className={input} autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Union" /></Field>
+                <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>
+              </div>
+            )}
           </Step>
 
           <Step n={3} title="Pick a time" hint="Morning visits. Tap a day, then a time." done={doneTime}>

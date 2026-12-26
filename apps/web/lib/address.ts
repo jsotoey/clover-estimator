@@ -63,3 +63,37 @@ export async function lookupAddress(text: string, fetcher: typeof fetch = fetch)
     return { ok: true, found };
   } catch { return { ok: false, reason: "error" }; }
 }
+
+export interface Suggestion { id: string; text: string }
+
+/** Type-ahead: street suggestions as someone types (Google Places Autocomplete; needs the Places API turned on for the key). */
+export async function suggestAddresses(text: string, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; suggestions: Suggestion[]; reason?: string }> {
+  const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
+  const q = text.trim();
+  if (!key) return { ok: false, suggestions: [], reason: "no-key" };
+  if (q.length < 3) return { ok: true, suggestions: [] };
+  try {
+    const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(q)}&types=address&components=country:us&location=40.7,-74.2&radius=60000&key=${key}`;
+    const r = await fetcher(url);
+    if (!r.ok) return { ok: false, suggestions: [], reason: "error" };
+    const j = (await r.json()) as { status: string; predictions?: { place_id: string; description: string }[] };
+    if (j.status === "ZERO_RESULTS") return { ok: true, suggestions: [] };
+    if (j.status !== "OK") return { ok: false, suggestions: [], reason: j.status };
+    return { ok: true, suggestions: (j.predictions ?? []).slice(0, 5).map((p) => ({ id: p.place_id, text: p.description.replace(/, USA$/, "") })) };
+  } catch { return { ok: false, suggestions: [], reason: "error" }; }
+}
+
+/** The full, checked address for one picked suggestion. */
+export async function resolvePlace(placeId: string, fetcher: typeof fetch = fetch): Promise<Lookup> {
+  const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "no-key" };
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(placeId)) return { ok: false, reason: "not-found" };
+  try {
+    const r = await fetcher(`https://maps.googleapis.com/maps/api/geocode/json?place_id=${encodeURIComponent(placeId)}&key=${key}`);
+    if (!r.ok) return { ok: false, reason: "error" };
+    const j = (await r.json()) as { status: string; results?: GResult[] };
+    if (j.status !== "OK" || !j.results?.length) return { ok: false, reason: "not-found" };
+    const f = parseResult(j.results[0]);
+    return f.street && f.zip ? { ok: true, found: { ...f, exact: true } } : { ok: false, reason: "not-found" };
+  } catch { return { ok: false, reason: "error" }; }
+}
