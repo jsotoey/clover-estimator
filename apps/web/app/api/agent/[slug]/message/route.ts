@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { publicOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
 import { pushAlert } from "@ce/core";
+import { callAlertHtml, callAlertSubject, callAlertText } from "@/lib/callAlertEmail";
 
 /**
  * For the phone receptionist: the caller has a question (or wants a call back) and doesn't want a booking.
@@ -14,7 +15,6 @@ import { pushAlert } from "@ce/core";
  */
 export const dynamic = "force-dynamic";
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   if (!agentAllowed(req)) return say({ error: "not allowed" }, 401);
@@ -41,11 +41,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const st = bookingSettings((await db().query(`SELECT booking FROM merchants WHERE id = $1`, [store.id])).rows[0]?.booking);
   const origin = publicOrigin(req);
   if (st.notifyEmail) {
-    const head = `${urgent ? "URGENT: " : ""}Call from ${name || phone}`;
+    const alert = { storeName: store.name, name, phone, email, question, urgent, link: origin ? `${origin}/calls` : null };
     await sendEmail({
-      to: st.notifyEmail, subject: head,
-      text: [head, "", `Phone: ${phone}`, email ? `Email: ${email}` : "", name ? `Name: ${name}` : "", `Question: ${question}`, "", origin ? `${origin}/calls` : ""].filter((x) => x !== "").join("\n"),
-      html: `<p style="font:15px/1.5 -apple-system,Segoe UI,sans-serif"><b>${esc(head)}</b></p><p style="font:15px/1.5 -apple-system,Segoe UI,sans-serif">Phone: ${esc(phone)}<br>${email ? `Email: ${esc(email)}<br>` : ""}${name ? `Name: ${esc(name)}<br>` : ""}Question: ${esc(question)}</p>${origin ? `<p><a href="${esc(origin)}/calls">Open the Calls screen</a></p>` : ""}`,
+      to: st.notifyEmail, subject: callAlertSubject(alert),
+      text: callAlertText(alert), html: callAlertHtml(alert),
     }, senderFor(store.name, st.mailFrom)).catch(() => {});
   }
   let acked = false;
