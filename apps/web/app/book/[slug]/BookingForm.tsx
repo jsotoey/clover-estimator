@@ -400,6 +400,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                     className={`rounded-xl border px-4 py-2 text-sm font-medium ${propType === t ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-edge bg-white"}`}>{t}</button>
                 ))}
               </div>
+              <p className="mt-2 text-xs text-muted">Residential: a house or a home you own. Commercial: a business, store, office or apartment building. Other: anything else, and we&apos;ll sort it out.</p>
             </div>
           </Step>
 
@@ -407,7 +408,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
             {!info && !loadErr && <p className="text-sm text-muted">Loading open times…</p>}
             {info && (
               <>
-                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6 sm:pb-2" role="radiogroup" aria-label="Day">
+                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-3 sm:-mx-6 sm:px-6 sm:pb-4 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Day">
                   {info.days.filter((d) => d.weekday !== "sun" || d.slots.length).map((d) => {
                     const on = d.date === day, open = d.slots.length > 0;
                     return (
@@ -422,8 +423,8 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                 </div>
                 {selectedDay && (
                   <>
-                    <p className="mt-4 text-sm font-semibold">{dayFmt(selectedDay.date, { weekday: "long", month: "long", day: "numeric" })}</p>
-                    <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Time">
+                    <p className="mt-6 text-center text-sm font-semibold">{dayFmt(selectedDay.date, { weekday: "long", month: "long", day: "numeric" })}</p>
+                    <div className="mx-auto mt-3 grid max-w-md grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Time">
                       {selectedDay.slots.map((s) => (
                         <button key={s.start} type="button" role="radio" aria-checked={start === s.start} onClick={() => { setStart(s.start); setErr(""); }}
                           className={`h-12 rounded-xl border text-sm font-semibold transition ${start === s.start ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-edge bg-white hover:border-[var(--accent)]"}`}>{s.label}</button>
