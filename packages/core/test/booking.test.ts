@@ -90,6 +90,7 @@ describe("booking request", () => {
     street: "12 Main St", city: "Union", zip: "07083", projectType: "Mirror", details: "Bathroom mirror 36x48", start: "2026-11-25T15:15:00.000Z",
   };
   it("accepts a complete request", () => expect(checkBookingRequest(good)).toEqual([]));
+  it("refuses angle brackets in a name", () => expect(checkBookingRequest({ ...good, firstName: "<script>alert(1)</script>" })).toEqual(["Please use just letters in your name."]));
   it("lists what's missing in plain English", () => {
     expect(checkBookingRequest({ ...good, zip: "7083", phone: "555" })).toEqual(["Add a 10-digit phone number.", "Add a 5-digit ZIP code."]);
   });

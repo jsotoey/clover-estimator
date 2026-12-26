@@ -30,7 +30,9 @@ export async function createBooking(store: Store, b: BookingRequest, opts: {
     await client.query(`SELECT pg_advisory_xact_lock(91000000 + $1)`, [store.id]);
     if (!isOpen(store.settings, Date.now(), await busyTimes(store.id, client), new Date(b.start).toISOString())) {
       await client.query("ROLLBACK");
-      return { ok: false, status: 409, error: "Sorry, that time was just taken. Please pick another." };
+      // Taken by someone else, or never a time we offer (past, too soon, a Sunday, after hours, too far out)? Say which.
+      const offered = isOpen(store.settings, Date.now(), [], new Date(b.start).toISOString());
+      return { ok: false, status: 409, error: offered ? "Sorry, that time was just taken. Please pick another." : "That time isn't one we offer. Please pick one of the times shown." };
     }
     const ins = await client.query<{ id: string }>(
       `INSERT INTO bookings (merchant_id, starts_at, minutes, buffer_minutes, first_name, last_name, email, phone,

@@ -285,6 +285,7 @@ export function checkBookingRequest(b: Partial<BookingRequest>): string[] {
   const has = (v: unknown, n = 1) => typeof v === "string" && v.trim().length >= n;
   if (!has(b.firstName)) p.push("Add your first name.");
   if (!has(b.lastName)) p.push("Add your last name.");
+  if (/[<>]/.test(`${b.firstName ?? ""}${b.lastName ?? ""}`)) p.push("Please use just letters in your name.");
   if (!has(b.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.email!.trim())) p.push("Add a valid email.");
   const digits = (b.phone ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
   if (digits.length !== 10) p.push("Add a 10-digit phone number.");
