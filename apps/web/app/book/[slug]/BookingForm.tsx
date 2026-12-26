@@ -82,7 +82,8 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
     try {
       const r = await fetch(`/api/address/lookup?q=${encodeURIComponent([street, f.city.trim(), f.zip.trim()].filter(Boolean).join(", "))}`);
       const j = (await r.json()) as { found?: boolean; street?: string; city?: string; zip?: string; exact?: boolean };
-      if (!j.found) return;
+      // A loose match (no house number) could be the wrong town: only trust it when it is exact, or when they typed just a ZIP.
+      if (!j.found || (!j.exact && j.street)) return;
       setF((x) => ({ ...x, street: j.exact && j.street ? j.street : x.street, city: x.city.trim() || j.city || "", zip: /^\d{5}$/.test(x.zip.trim()) ? x.zip : j.zip || "" }));
     } catch { /* typing it by hand still works */ }
   }

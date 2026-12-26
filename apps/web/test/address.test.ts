@@ -26,3 +26,20 @@ describe("address lookup", () => {
     delete process.env.GOOGLE_MAPS_API_KEY;
   });
 });
+
+describe("loose matches", () => {
+  it("retries with NJ when the first match is not exact and no state was given", async () => {
+    process.env.GOOGLE_MAPS_API_KEY = "test";
+    const loose = { formatted_address: "Main St, Brooklyn, NY 11201, USA", address_components: [
+      { long_name: "Main Street", short_name: "Main St", types: ["route"] }, { long_name: "Brooklyn", short_name: "Brooklyn", types: ["sublocality"] },
+      { long_name: "NY", short_name: "NY", types: ["administrative_area_level_1"] }, { long_name: "11201", short_name: "11201", types: ["postal_code"] }] };
+    const good = { formatted_address: "123 Main St, Hillside, NJ 07205, USA", address_components: [
+      { long_name: "123", short_name: "123", types: ["street_number"] }, { long_name: "Main Street", short_name: "Main St", types: ["route"] },
+      { long_name: "Hillside", short_name: "Hillside", types: ["locality"] }, { long_name: "NJ", short_name: "NJ", types: ["administrative_area_level_1"] },
+      { long_name: "07205", short_name: "07205", types: ["postal_code"] }] };
+    const fake = (async (u: string) => new Response(JSON.stringify({ status: "OK", results: [decodeURIComponent(String(u)).includes(", NJ") ? good : loose] }))) as unknown as typeof fetch;
+    const r = await lookupAddress("123 Main St Hillside", fake);
+    expect(r.ok && r.found.city).toBe("Hillside");
+    delete process.env.GOOGLE_MAPS_API_KEY;
+  });
+});

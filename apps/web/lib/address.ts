@@ -21,19 +21,33 @@ export function parseResult(r: GResult): Found {
 /** Lean toward the NJ/NY area so "123 Main St" finds the Main St near the shop first. */
 const BOUNDS = "40.2,-74.8|41.2,-73.5";
 
+async function geocode(q: string, key: string, fetcher: typeof fetch): Promise<Found | "error" | null> {
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&components=country:US&bounds=${encodeURIComponent(BOUNDS)}&key=${key}`;
+  const r = await fetcher(url);
+  if (!r.ok) return "error";
+  const j = (await r.json()) as { status: string; results?: GResult[] };
+  if (j.status === "ZERO_RESULTS" || !j.results?.length) return null;
+  if (j.status !== "OK") return "error";
+  const found = parseResult(j.results[0]);
+  return found.zip || found.city ? found : null;
+}
+
+const HAS_STATE = /\b(nj|ny|new jersey|new york)\b/i;
+
 export async function lookupAddress(text: string, fetcher: typeof fetch = fetch): Promise<Lookup> {
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
   if (!key) return { ok: false, reason: "no-key" };
   const q = text.trim();
   if (q.length < 5) return { ok: false, reason: "too-short" };
   try {
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&components=country:US&bounds=${encodeURIComponent(BOUNDS)}&key=${key}`;
-    const r = await fetcher(url);
-    if (!r.ok) return { ok: false, reason: "error" };
-    const j = (await r.json()) as { status: string; results?: GResult[] };
-    if (j.status === "ZERO_RESULTS" || !j.results?.length) return { ok: false, reason: "not-found" };
-    if (j.status !== "OK") return { ok: false, reason: "error" };
-    const found = parseResult(j.results[0]);
-    return found.zip || found.city ? { ok: true, found } : { ok: false, reason: "not-found" };
+    let found = await geocode(q, key, fetcher);
+    if (found === "error") return { ok: false, reason: "error" };
+    // A loose match (wrong town, no house number) usually means the state was missing: our customers are in NJ first, so try that.
+    if ((!found || !found.exact) && !HAS_STATE.test(q) && /\d/.test(q) && /[a-z]/i.test(q)) {
+      const nj = await geocode(`${q}, NJ`, key, fetcher);
+      if (nj && nj !== "error" && nj.exact) found = nj;
+    }
+    if (!found) return { ok: false, reason: "not-found" };
+    return { ok: true, found };
   } catch { return { ok: false, reason: "error" }; }
 }

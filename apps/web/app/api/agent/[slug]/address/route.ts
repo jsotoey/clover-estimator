@@ -20,6 +20,8 @@ export async function POST(req: Request) {
     found: true, street: f.street, city: f.city, state: f.state, zip: f.zip, exact: f.exact,
     tell_agent: f.exact
       ? `Read this back and ask if it is right: ${f.street}, ${f.city}, ${f.zip}. If yes, use these exact values for the booking.`
-      : `Found ${[f.city, f.zip].filter(Boolean).join(" ")} but not the exact house number. Ask them to confirm the street number and name.`,
+      : f.street
+        ? "I could not match that exact address. Ask them to repeat the street number and name, and the town."
+        : `The ZIP is in ${f.city}, ${f.zip}. Ask for the street address in ${f.city}.`,
   });
 }
