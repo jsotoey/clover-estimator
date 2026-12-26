@@ -19,3 +19,5 @@
 
 @keyframes ce-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(163 38 27 / 0.45); } 50% { box-shadow: 0 0 0 10px rgb(163 38 27 / 0); } }
 .ce-recording { animation: ce-pulse 1.4s ease-in-out infinite; }
+
+html, body { max-width: 100%; overflow-x: clip; }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { card, btnSecondary } from "./ui";
+import { card, btnPill, btnPillBrand } from "./ui";
 
 type State = "checking" | "unsupported" | "needs-install" | "off" | "on" | "blocked";
 
@@ -12,11 +12,12 @@ const b64 = (s: string) => {
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-/** "Turn on alerts": urgent calls and messages arrive as a phone notification that opens this app on the Calls screen. */
+/** Alerts: one small pill. Urgent calls and messages arrive as a phone notification that opens this app on the Calls screen. */
 export default function PushToggle() {
   const [state, setState] = useState<State>("checking");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -54,7 +55,7 @@ export default function PushToggle() {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) { await fetch("/api/push/subscribe", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
-      setState("off"); setMsg("");
+      setState("off"); setMsg(""); setMore(false);
     } finally { setBusy(false); }
   }
   async function test() {
@@ -65,19 +66,26 @@ export default function PushToggle() {
   }
 
   if (state === "checking" || state === "unsupported") return null;
+  const bell = <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>;
+
   return (
-    <section className={`${card} flex flex-col gap-2 p-4`} aria-label="Phone alerts">
-      <div className="text-[15px] font-bold">{state === "on" ? "🔔 Alerts are on" : "🔔 Get urgent calls as a phone alert"}</div>
-      {state === "needs-install" && (
-        <p className="text-[13px] leading-snug text-muted">To get alerts on iPhone, add this app to your Home Screen first: tap the Share button in Safari, then <b>Add to Home Screen</b>. Open it from the Home Screen and come back here.</p>
-      )}
-      {state === "blocked" && <p className="text-[13px] leading-snug text-muted">Notifications are blocked for this app. Turn them on in iPhone Settings, then Notifications, then this app.</p>}
-      {state === "off" && <p className="text-[13px] leading-snug text-muted">An urgent call or message pops up on your phone. Tap it and this app opens on the call.</p>}
-      {state === "off" && <button className={btnSecondary} onClick={turnOn} disabled={busy}>{busy ? "Turning on…" : "Turn on alerts"}</button>}
+    <section aria-label="Phone alerts" className="flex flex-col gap-2">
+      {state === "off" && <button className={btnPillBrand} onClick={turnOn} disabled={busy}>{bell}{busy ? "Turning on…" : "Turn on phone alerts"}</button>}
       {state === "on" && (
-        <div className="flex gap-2">
-          <button className={btnSecondary} onClick={test} disabled={busy}>Send a test alert</button>
-          <button className={btnSecondary} onClick={turnOff} disabled={busy}>Turn off</button>
+        <button className={`${btnPill} self-start text-brand`} onClick={() => setMore(!more)} aria-expanded={more}>{bell}Alerts on<span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" /></button>
+      )}
+      {state === "needs-install" && <button className={`${btnPill} self-start`} onClick={() => setMore(!more)} aria-expanded={more}>{bell}Set up phone alerts</button>}
+      {state === "blocked" && <button className={`${btnPill} self-start`} onClick={() => setMore(!more)} aria-expanded={more}>{bell}Alerts are blocked</button>}
+      {more && (
+        <div className={`${card} flex flex-col gap-3 p-4`}>
+          {state === "needs-install" && <p className="text-[14px] leading-snug">Add this app to your Home Screen: tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>. Open it from there and tap the alerts button.</p>}
+          {state === "blocked" && <p className="text-[14px] leading-snug">Notifications are blocked. Turn them on in iPhone Settings, then Notifications, then this app.</p>}
+          {state === "on" && (
+            <div className="flex flex-wrap gap-2">
+              <button className={btnPill} onClick={test} disabled={busy}>Send a test</button>
+              <button className={btnPill} onClick={turnOff} disabled={busy}>Turn off</button>
+            </div>
+          )}
         </div>
       )}
       {msg && <p className="text-[13px] text-muted" role="status">{msg}</p>}

@@ -10,6 +10,11 @@ export const btnSecondary =
   "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-edge bg-white px-4 text-base font-semibold text-ink transition active:scale-[.98] disabled:opacity-50";
 export const btnDanger =
   "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-bad px-4 text-base font-semibold text-white transition active:scale-[.98] disabled:opacity-50";
+/** Small pill button for rows and headers: never stretches the row. */
+export const btnPill =
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-edge bg-white px-4 text-[14px] font-semibold text-ink transition active:scale-[.97] disabled:opacity-50";
+export const btnPillBrand =
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(31,107,69,.25)] transition active:scale-[.97] disabled:opacity-50";
 /** White card: soft shadow instead of a hard border. */
 export const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(20,24,27,.06),0_6px_20px_rgba(20,24,27,.04)]";
 /** Dark hero card for "what's next". */

@@ -153,12 +153,10 @@ export default function TodayView({ businessName, admin }: { businessName: strin
         )}
 
         {callInfo && (
-          <a href="/calls" className="flex items-center gap-3 rounded-[20px] bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(20,24,27,.08)]">
-            <span className="flex-1">
-              <span className="block text-[15px] font-semibold">Calls</span>
-              <span className="block text-[13px] text-muted">{callInfo.todo ? `${callInfo.todo} to call back` : "Nobody waiting"} · {callInfo.used} of {callInfo.plan} min this month</span>
-            </span>
-            <span className="shrink-0 text-[13px] font-bold text-brand">Open</span>
+          <a href="/calls" className={`flex items-center gap-3 rounded-[20px] px-4 py-3 ${callInfo.todo ? "bg-warn-soft text-warn shadow-[0_1px_3px_rgba(154,74,8,.15)]" : "bg-white text-ink shadow-[0_1px_3px_rgba(20,24,27,.08)]"}`}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" /></svg>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{callInfo.todo ? `${callInfo.todo} call${callInfo.todo > 1 ? "s" : ""} to return` : "Calls: nobody waiting"}</span>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
           </a>
         )}
 

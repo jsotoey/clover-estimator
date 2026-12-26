@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { outcomeLabel } from "@ce/core";
 import PushToggle from "./PushToggle";
-import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, type Tone } from "./ui";
+import { TopBar, BottomNav, Tag, Avatar, card, btnPill, btnPillBrand, type Tone } from "./ui";
+import { initials } from "@/lib/stage";
 
 interface CallRow {
   id: number; started_at: string; seconds: number; from_number: string | null; caller_name: string | null; outcome: string | null; urgent: boolean;
@@ -88,98 +89,132 @@ function Dashboard({ calls }: { calls: CallRow[] }) {
   );
 }
 
-/** What the phone assistant did: who called, what they wanted, what got booked, plus this month's minutes. */
+const needsCall = (c: CallRow) => (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && !c.handled;
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (m < 60) return `${Math.max(1, m)}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h`;
+  return `${Math.floor(m / 1440)}d`;
+};
+const nice = (n: string | null) => { const d = (n ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : n ?? ""; };
+
+/** What the phone assistant did: who needs a call back first, everything else a tap away. */
 export default function CallsList({ businessName }: { businessName: string }) {
   const [calls, setCalls] = useState<CallRow[] | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [sync, setSync] = useState<Sync | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [tab, setTab] = useState<"todo" | "all" | null>(null);
+  const [stats, setStats] = useState(false);
   const [err, setErr] = useState("");
 
   const load = useCallback(async (force = false) => {
     const r = await fetch(`/api/calls${force ? "?sync=1" : ""}`, { cache: "no-store" });
-    if (!r.ok) { setErr("Couldn't load calls. Pull to refresh."); return; }
+    if (!r.ok) { setErr("Couldn't load calls. Tap refresh."); return; }
     const j = await r.json();
     setCalls(j.calls); setUsage(j.usage); setSync(j.sync ?? null); setErr("");
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 30_000); return () => clearInterval(t); }, [load]);
 
   async function refresh() { setBusy(true); await load(true).catch(() => {}); setBusy(false); }
-
   async function handled(id: number, v: boolean) {
     setCalls((cs) => cs?.map((c) => (c.id === id ? { ...c, handled: v } : c)) ?? cs);
     await fetch(`/api/calls/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ handled: v }) }).catch(() => {});
   }
 
-  const todo = (calls ?? []).filter((c) => (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && !c.handled);
-  const rest = (calls ?? []).filter((c) => !todo.includes(c));
-  const top = todo.map((c) => priority(c)).sort((a, b) => b.score - a.score).slice(0, 3);
+  const all = calls ?? [];
+  const todo = all.filter(needsCall).map((c) => priority(c)).sort((a, b) => b.score - a.score);
+  const view = tab ?? (todo.length ? "todo" : "all");
+  const list = view === "todo" ? todo.map((p) => p.c) : all;
+  const whyOf = new Map(todo.map((p) => [p.c.id, p.why]));
+  const booked = all.filter((c) => c.outcome === "booked").length;
   const bar = usage ? (usage.level === "over" ? "bg-bad" : usage.level === "warn" ? "bg-warn" : "bg-brand") : "bg-brand";
 
-  const row = (c: CallRow, why?: string[]) => {
-    const who = c.caller_name || c.from_number || "Unknown caller";
+  const row = (c: CallRow) => {
+    const who = c.caller_name || nice(c.from_number) || "Unknown caller";
     const isOpen = open === c.id;
-    const needs = todo.includes(c);
+    const tone = toneOf(c);
+    const why = whyOf.get(c.id);
     return (
-      <li key={c.id} className={`${card} overflow-hidden`}>
-        <button className="flex w-full items-start justify-between gap-3 p-4 text-left" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen}>
-          <span className="min-w-0">
-            <span className="block truncate font-semibold">{who}</span>
-            <span className="block text-[13px] text-muted">{when(c.started_at)} · {len(c.seconds)}</span>
-            {(c.summary || c.question) && <span className="mt-1 line-clamp-2 block text-[14px]">{c.summary || c.question}</span>}
-            {why && why.length > 0 && <span className="mt-1.5 flex flex-wrap gap-1.5">{why.map((w) => <span key={w} className="rounded-full bg-[#FBEFD9] px-2 py-0.5 text-[11px] font-semibold text-warn">{w}</span>)}</span>}
-            {c.outcome === "booked" && c.booking_starts_at && <span className="mt-1 block text-[13px] text-muted">Booked {when(c.booking_starts_at)}{c.booking_project ? ` · ${c.booking_project}` : ""}</span>}
+      <li key={c.id} className={`${card} overflow-hidden ${c.urgent && !c.handled ? "ring-2 ring-[#F4CFC9]" : ""}`}>
+        <button className="flex w-full items-center gap-3 p-3.5 text-left" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen}>
+          <Avatar text={initials(c.caller_name) || "?"} tone={tone} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex items-center gap-2"><span className="truncate text-[16px] font-semibold">{who}</span><Tag tone={tone}>{outcomeLabel(c.outcome, c.urgent)}</Tag></span>
+            <span className="line-clamp-1 text-[14px] text-muted">{c.summary || c.question || (c.outcome === "booked" && c.booking_starts_at ? `Booked ${when(c.booking_starts_at)}` : len(c.seconds))}</span>
+            {why && why.length > 0 && <span className="text-[12px] font-semibold text-warn">{why.join(" · ")}</span>}
           </span>
-          <Tag tone={toneOf(c)}>{outcomeLabel(c.outcome, c.urgent)}</Tag>
+          <span className="shrink-0 self-start pt-1 text-[12px] font-medium text-muted">{ago(c.started_at)}</span>
         </button>
         {isOpen && (
-          <div className="flex flex-col gap-3 border-t border-line/70 px-4 pb-4 pt-3">
-            {c.from_number && <a className="text-[14px] font-semibold text-brand" href={`tel:${c.from_number}`}>Call {c.from_number}</a>}
-            {c.caller_email && <p className="text-[14px]"><span className="font-semibold">Email: </span><a className="underline" href={`mailto:${c.caller_email}`}>{c.caller_email}</a>{c.ack_sent_at ? " (we emailed them a confirmation)" : ""}</p>}
-            {c.summary && <p className="rounded-xl bg-[#F4F2EC] p-3 text-[14px] leading-snug"><span className="font-semibold">Summary: </span>{c.summary}</p>}
-            {c.question && c.question !== c.summary && <p className="text-[14px]"><span className="font-semibold">They asked: </span>{c.question}</p>}
+          <div className="flex flex-col gap-3 border-t border-line/70 p-3.5">
+            <div className="flex flex-wrap gap-2">
+              {c.from_number && <a className={btnPillBrand} href={`tel:${c.from_number}`}>Call {nice(c.from_number)}</a>}
+              {needsCall(c) && <button className={btnPill} onClick={() => handled(c.id, true)}>Done, called back</button>}
+              {c.handled && (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && <button className={btnPill} onClick={() => handled(c.id, false)}>Undo</button>}
+              {c.booking_id && <a className={btnPill} href="/visits">See the visit</a>}
+            </div>
+            {c.summary && <p className="text-[15px] leading-snug">{c.summary}</p>}
+            {c.question && c.question !== c.summary && <p className="text-[14px] text-muted">They asked: {c.question}</p>}
+            {c.caller_email && <p className="break-all text-[14px]"><a className="underline" href={`mailto:${c.caller_email}`}>{c.caller_email}</a>{c.ack_sent_at ? " · confirmation sent" : ""}</p>}
             <p className="text-[12px] text-muted">{when(c.started_at)} · {len(c.seconds)} on the line</p>
-            {c.transcript ? <Transcript text={c.transcript} /> : <p className="text-[13px] text-muted">No transcript yet. It appears a moment after the call ends.</p>}
-            {c.booking_id && <a className={btnSecondary} href="/visits">See it on the calendar</a>}
-            {(c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && (
-              <button className={btnSecondary} onClick={() => handled(c.id, !c.handled)}>{c.handled ? "Mark as not called back" : "Called back"}</button>
-            )}
+            {c.transcript
+              ? <details className="group"><summary className="cursor-pointer text-[14px] font-semibold text-brand">Read the call</summary><div className="mt-2"><Transcript text={c.transcript} /></div></details>
+              : <p className="text-[13px] text-muted">No transcript yet. It appears a moment after the call ends.</p>}
           </div>
         )}
-        {needs && !isOpen && <div className="px-4 pb-3 text-[12px] font-semibold text-warn">Needs a call back</div>}
       </li>
     );
   };
 
+  const refreshBtn = (
+    <button onClick={() => void refresh()} disabled={busy} aria-label="Refresh" className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-[0_1px_3px_rgba(20,24,27,.1)] active:scale-95 disabled:opacity-60">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={busy ? "animate-spin" : ""}><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
+    </button>
+  );
+  const seg = (k: "todo" | "all", label: string, n: number) => (
+    <button key={k} onClick={() => setTab(k)} aria-pressed={view === k}
+      className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition ${view === k ? "bg-ink text-white" : "text-muted"}`}>
+      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white/20" : "bg-[#ECEAE3]"}`}>{n}</span>
+    </button>
+  );
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
-      <TopBar title="Calls" business={businessName} backHref="/" />
-      <main className="flex flex-1 flex-col gap-4 px-5 pb-6">
+      <TopBar title="Calls" business={businessName} backHref="/" right={refreshBtn} />
+      <main className="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pb-6">
         <PushToggle />
         {usage && (
-          <section className={`${card} p-4`} aria-label="Minutes this month">
-            <div className="flex items-baseline justify-between">
-              <p className="font-display text-[22px] font-bold">{usage.used} <span className="text-[15px] font-medium text-muted">of {usage.plan} min this month</span></p>
-              <span className="text-[13px] text-muted">{usage.left} left</span>
-            </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#ECEAE3]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}>
-              <div className={`h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} />
-            </div>
-            {usage.level !== "ok" && <p className="mt-2 text-[13px] text-warn">{usage.level === "over" ? "You're past this month's minutes." : "You've used over 80% of this month's minutes."}</p>}
+          <section className={`${card} overflow-hidden`} aria-label="This month">
+            <button onClick={() => setStats(!stats)} aria-expanded={stats} className="flex w-full items-center gap-3 p-3.5 text-left">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">{booked} booked · {usage.left} min left</span>
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#ECEAE3]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} /></span>
+              </span>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-muted transition ${stats ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            {stats && (
+              <div className="flex flex-col gap-3 border-t border-line/70 p-3.5">
+                <p className="text-[13px] text-muted">{usage.used} of {usage.plan} minutes used this month.{usage.level === "over" ? " You're past this month's minutes." : usage.level === "warn" ? " Over 80% used." : ""}</p>
+                {all.length > 0 && <Dashboard calls={all} />}
+              </div>
+            )}
           </section>
         )}
-        {calls && calls.length > 0 && <Dashboard calls={calls} />}
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[12px] text-muted">{sync && !sync.ok ? (sync.reason === "no-key" ? "Transcripts and minutes need the phone system key added to the app." : sync.reason === "no-agent" ? "This store isn't linked to a phone agent yet." : "Couldn't reach the phone system just now.") : "Updates by itself every few seconds."}</p>
-          <button className={btnSecondary} onClick={() => void refresh()} disabled={busy}>{busy ? "Checking…" : "Refresh"}</button>
-        </div>
+        {sync && !sync.ok && <p className="text-[13px] text-muted">{sync.reason === "no-key" ? "Transcripts and minutes need the phone system key added to the app." : sync.reason === "no-agent" ? "This store isn't linked to a phone agent yet." : "Couldn't reach the phone system just now."}</p>}
         {err && <p role="status" className="text-sm text-bad">{err}</p>}
         {!calls && !err && <p className="text-sm text-muted">Loading…</p>}
-        {calls && calls.length === 0 && <p className="text-sm text-muted">No calls yet. When someone calls, they show up here with what they wanted.</p>}
-        {top.length > 0 && <><SectionLabel>Do these first</SectionLabel><ul className="flex flex-col gap-3">{top.map((p) => row(p.c, p.why))}</ul></>}
-        {todo.filter((c) => !top.some((p) => p.c.id === c.id)).length > 0 && <><SectionLabel>Also needs a call back</SectionLabel><ul className="flex flex-col gap-3">{todo.filter((c) => !top.some((p) => p.c.id === c.id)).map((c) => row(c))}</ul></>}
-        {rest.length > 0 && <><SectionLabel>All calls</SectionLabel><ul className="flex flex-col gap-3">{rest.map((c) => row(c))}</ul></>}
+        {calls && (
+          <>
+            <div className="flex gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(20,24,27,.08)]" role="group" aria-label="Show">
+              {seg("todo", "Call back", todo.length)}{seg("all", "All calls", all.length)}
+            </div>
+            {list.length === 0
+              ? <p className={`${card} p-5 text-center text-[15px] text-muted`}>{view === "todo" ? "Nobody is waiting on a call back. Nice." : "No calls yet. When someone calls, they show up here."}</p>
+              : <ul className="flex flex-col gap-2.5">{list.map(row)}</ul>}
+          </>
+        )}
       </main>
       <BottomNav active="today" store={businessName} />
     </div>
