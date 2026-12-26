@@ -13,5 +13,6 @@ export async function GET() {
        FROM calls c LEFT JOIN bookings b ON b.id = c.booking_id
       WHERE c.merchant_id = $1 AND c.started_at > now() - interval '60 days'
       ORDER BY c.started_at DESC LIMIT 200`, [s.merchant.id]);
-  return Response.json({ calls: rows, usage: await monthUsage(s.merchant.id) }, { headers: { "cache-control": "no-store" } });
+  const en = await db().query<{ phone_assistant: boolean }>(`SELECT phone_assistant FROM merchants WHERE id = $1`, [s.merchant.id]);
+  return Response.json({ calls: rows, enabled: !!en.rows[0]?.phone_assistant, usage: await monthUsage(s.merchant.id) }, { headers: { "cache-control": "no-store" } });
 }

@@ -32,7 +32,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
   const [callInfo, setCallInfo] = useState<{ n: number; todo: number; used: number; plan: number } | null>(null);
   useEffect(() => {
     fetch("/api/calls", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (j && j.calls.length) setCallInfo({ n: j.calls.length, todo: j.calls.filter((c: { outcome: string | null; handled: boolean }) => (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && !c.handled).length, used: j.usage.used, plan: j.usage.plan });
+      if (j && (j.enabled || j.calls.length)) setCallInfo({ n: j.calls.length, todo: j.calls.filter((c: { outcome: string | null; handled: boolean }) => (c.outcome === "message" || c.outcome === "urgent" || c.outcome === "transferred") && !c.handled).length, used: j.usage.used, plan: j.usage.plan });
     }).catch(() => {});
   }, []);
   const [installs, setInstalls] = useState<Install[]>([]);

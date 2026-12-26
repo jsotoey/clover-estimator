@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS calls (
 CREATE INDEX IF NOT EXISTS calls_merchant_idx ON calls (merchant_id, started_at DESC);
 ALTER TABLE merchants ADD COLUMN IF NOT EXISTS call_minutes_plan integer NOT NULL DEFAULT 300;
 ALTER TABLE merchants ADD COLUMN IF NOT EXISTS call_alert_sent text;
+ALTER TABLE merchants ADD COLUMN IF NOT EXISTS phone_assistant boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS gcal_sync (
   merchant_id     integer PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
   sync_token      text,
