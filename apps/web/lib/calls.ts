@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { bookingSettings, callMinutes, callUsageNotice, usageOf, type Usage } from "@ce/core";
+import { bookingSettings, callMinutes, callUsageNotice, usageOf, secondsFromCall, wasTransferred, type Usage } from "@ce/core";
 import { db } from "@/lib/db";
 import { publicOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
@@ -69,3 +69,53 @@ export async function checkUsageAlert(merchantId: number, req?: Request): Promis
 }
 
 export { callMinutes };
+
+
+const tx = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : null);
+
+/** Save (or fill in) one call as Retell describes it. Used by the webhook and by the sync below. */
+export async function storeRetellCall(merchantId: number, call: Record<string, unknown>): Promise<void> {
+  const callId = typeof call.call_id === "string" ? call.call_id : null;
+  if (!callId) return;
+  const seconds = secondsFromCall(call);
+  const analysis = (call.call_analysis ?? {}) as Record<string, unknown>;
+  const from = tx(call.from_number, 30)?.replace(/^\+1/, "") ?? null;
+  const startedAt = typeof call.start_timestamp === "number" ? new Date(call.start_timestamp).toISOString() : null;
+  await db().query(
+    `INSERT INTO calls (merchant_id, call_id, from_number, started_at, seconds, summary, transcript, outcome)
+     VALUES ($1,$2,$3,COALESCE($4::timestamptz, now()),$5,$6,$7,$8)
+     ON CONFLICT (call_id) DO UPDATE SET
+       from_number = COALESCE(calls.from_number, EXCLUDED.from_number),
+       started_at = COALESCE($4::timestamptz, calls.started_at),
+       seconds = GREATEST(calls.seconds, EXCLUDED.seconds),
+       summary = COALESCE(EXCLUDED.summary, calls.summary),
+       transcript = COALESCE(EXCLUDED.transcript, calls.transcript),
+       outcome = COALESCE(calls.outcome, EXCLUDED.outcome)`,
+    [merchantId, callId, from, startedAt, seconds, tx(analysis.call_summary, 2000), tx(call.transcript, 60000),
+      wasTransferred(call.disconnection_reason) ? "transferred" : seconds < 8 ? "no_answer" : "info"]);
+}
+
+let lastSync = 0;
+/**
+ * Pull the store's recent calls straight from Retell (length, transcript, summary), so the Calls screen fills in
+ * even if the end-of-call webhook never arrives. Needs RETELL_API_KEY and the store's phone_agent_id.
+ */
+export async function syncRetell(merchantId: number, force = false): Promise<{ ok: boolean; reason?: string; count?: number }> {
+  const key = process.env.RETELL_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "no-key" };
+  const agent = (await db().query<{ phone_agent_id: string | null }>(`SELECT phone_agent_id FROM merchants WHERE id = $1`, [merchantId])).rows[0]?.phone_agent_id;
+  if (!agent) return { ok: false, reason: "no-agent" };
+  if (!force && Date.now() - lastSync < 60_000) return { ok: true, count: 0 };
+  lastSync = Date.now();
+  try {
+    const r = await fetch("https://api.retellai.com/v2/list-calls", {
+      method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ filter_criteria: { agent_id: [agent] }, sort_order: "descending", limit: 100 }),
+    });
+    if (!r.ok) return { ok: false, reason: `retell-${r.status}` };
+    const list = (await r.json()) as Record<string, unknown>[];
+    for (const c of list) if (c.call_status === "ended" || c.call_status === "error" || typeof c.end_timestamp === "number") await storeRetellCall(merchantId, c);
+    await checkUsageAlert(merchantId).catch(() => {});
+    return { ok: true, count: list.length };
+  } catch { return { ok: false, reason: "network" }; }
+}
