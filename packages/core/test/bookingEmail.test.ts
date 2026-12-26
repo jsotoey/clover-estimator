@@ -115,7 +115,7 @@ describe("visitFollowUpNotice", () => {
   });
 });
 
-import { callMinutes, usageOf, secondsFromCall, callUsageNotice } from "../src";
+import { callMinutes, usageOf, secondsFromCall, callUsageNotice, callReceivedNotice } from "../src";
 describe("call minutes and usage", () => {
   it("counts started minutes", () => {
     expect(callMinutes(0)).toBe(0);
@@ -139,5 +139,14 @@ describe("call minutes and usage", () => {
     expect(n.subject).toContain("80%");
     expect(n.text).toContain("240 of 300");
     expect(callUsageNotice({ storeName: "Leal", s: bookingSettings({}), used: 1, plan: 300, level: "warn", appUrl: "" })).toBeNull();
+  });
+  it("thanks the caller and says what happens next", () => {
+    const e = callReceivedNotice({ storeName: "Leal", s: bookingSettings({ phone: "(908) 555-0100" }), name: "John Soto", email: "j@x.com", question: "Glass railing question", urgent: false });
+    expect(e.to).toBe("j@x.com");
+    expect(e.subject).toBe("We got your message");
+    expect(e.text).toContain("Hi John,");
+    expect(e.text).toContain("next business day");
+    expect(e.text).toContain("(908) 555-0100");
+    expect(callReceivedNotice({ storeName: "Leal", s: bookingSettings({}), name: "", email: "j@x.com", question: "q", urgent: true }).text).toContain("as soon as we can");
   });
 });

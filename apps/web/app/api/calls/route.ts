@@ -8,7 +8,7 @@ export async function GET() {
   if (!s) return unauthorized();
   await ensureMerchants();
   const { rows } = await db().query(
-    `SELECT c.id, c.started_at, c.seconds, c.from_number, c.caller_name, c.outcome, c.urgent, c.question, c.summary, c.transcript, c.handled, c.booking_id,
+    `SELECT c.id, c.started_at, c.seconds, c.from_number, c.caller_name, c.outcome, c.urgent, c.question, c.summary, c.transcript, c.handled, c.booking_id, c.caller_email, c.ack_sent_at,
             b.starts_at AS booking_starts_at, b.project_type AS booking_project
        FROM calls c LEFT JOIN bookings b ON b.id = c.booking_id
       WHERE c.merchant_id = $1 AND c.started_at > now() - interval '60 days'

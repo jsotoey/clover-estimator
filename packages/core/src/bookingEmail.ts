@@ -218,3 +218,20 @@ export function callUsageNotice(o: { storeName: string; s: BookingSettings; used
 <p style="margin:0"><a href="${esc(o.appUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">See your calls</a></p>`, "Sent by your phone assistant.");
   return { to: o.s.notifyEmail, subject: head, text, html };
 }
+
+
+/** To the caller, right after they leave a message on the phone: we got it, and someone will call back. */
+export function callReceivedNotice(o: { storeName: string; s: BookingSettings; name: string; email: string; question: string; urgent: boolean }): Email {
+  const { s } = o;
+  const first = o.name.trim().split(/\s+/)[0] || "there";
+  const head = "We got your message";
+  const when = o.urgent ? "Your message is marked urgent, so we'll call you as soon as we can." : "Someone will call you back, usually the next business day.";
+  const call = s.phone ? `If it can't wait, call us at ${s.phone}.` : "";
+  const text = [`Hi ${first},`, "", `Thanks for calling ${o.storeName}. We got your message and it's with our team.`, when, "", "What we have:", o.question, "", call, "", signatureText(s, o.storeName)].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+  const html = layout(head, `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">Hi ${esc(first)},</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.5">Thanks for calling ${esc(o.storeName)}. We got your message and it's with our team. ${esc(when)}</p>
+<p style="margin:0 0 4px;font-size:13px;color:#5b665f">What we have</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${nl2br(o.question)}</p>
+${call ? `<p style="margin:0 0 4px;font-size:15px;line-height:1.5">${esc(call)}</p>` : ""}${signatureHtml(s, o.storeName)}`, "");
+  return { to: o.email, subject: head, text, html };
+}

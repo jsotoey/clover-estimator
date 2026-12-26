@@ -5,7 +5,7 @@ import { TopBar, BottomNav, SectionLabel, Tag, card, btnSecondary, type Tone } f
 
 interface CallRow {
   id: number; started_at: string; seconds: number; from_number: string | null; caller_name: string | null; outcome: string | null; urgent: boolean;
-  question: string | null; summary: string | null; transcript: string | null; handled: boolean; booking_id: string | null;
+  question: string | null; summary: string | null; transcript: string | null; handled: boolean; booking_id: string | null; caller_email?: string | null; ack_sent_at?: string | null;
   booking_starts_at: string | null; booking_project: string | null;
 }
 interface Usage { used: number; plan: number; pct: number; level: "ok" | "warn" | "over"; left: number }
@@ -56,6 +56,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
         {isOpen && (
           <div className="flex flex-col gap-3 border-t border-line/70 px-4 pb-4 pt-3">
             {c.from_number && <a className="text-[14px] font-semibold text-brand" href={`tel:${c.from_number}`}>Call {c.from_number}</a>}
+            {c.caller_email && <p className="text-[14px]"><span className="font-semibold">Email: </span><a className="underline" href={`mailto:${c.caller_email}`}>{c.caller_email}</a>{c.ack_sent_at ? " (we emailed them a confirmation)" : ""}</p>}
             {c.summary && c.question && <p className="text-[14px]"><span className="font-semibold">Summary: </span>{c.summary}</p>}
             {c.transcript ? <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F4F2EC] p-3 text-[13px] leading-relaxed">{c.transcript}</pre> : <p className="text-[13px] text-muted">No transcript yet. It appears a moment after the call ends.</p>}
             {c.booking_id && <a className={btnSecondary} href="/visits">See it on the calendar</a>}
