@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { bookingSettings, callMinutes, callUsageNotice, usageOf, secondsFromCall, wasTransferred, type Usage } from "@ce/core";
 import { db } from "@/lib/db";
-import { publicOrigin } from "@/lib/origin";
+import { publicOrigin, staffOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
 
 /**
@@ -63,7 +63,7 @@ export async function checkUsageAlert(merchantId: number, req?: Request): Promis
   const r = claim.rows[0];
   if (!r) return;
   const s = bookingSettings(r.booking);
-  const origin = publicOrigin(req);
+  const origin = staffOrigin(req);
   const n = callUsageNotice({ storeName: r.name, s, used: u.used, plan: u.plan, level: u.level, appUrl: origin ? `${origin}/calls` : "" });
   if (n) await sendEmail(n, senderFor(r.name, s.mailFrom));
 }

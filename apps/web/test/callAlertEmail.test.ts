@@ -20,3 +20,12 @@ describe("call alert email", () => {
     expect(callAlertHtml({ ...base, link: null })).not.toContain("Open Calls");
   });
 });
+
+import { staffOrigin } from "../lib/origin";
+describe("staff app address", () => {
+  it("uses STAFF_APP_ORIGIN when set, so email links open where the phone app lives", () => {
+    process.env.STAFF_APP_ORIGIN = "https://app.test/";
+    expect(staffOrigin()).toBe("https://app.test");
+    delete process.env.STAFF_APP_ORIGIN;
+  });
+});

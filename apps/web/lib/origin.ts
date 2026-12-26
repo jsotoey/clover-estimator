@@ -7,3 +7,9 @@ export function publicOrigin(req?: Request): string | null {
   const host = req?.headers.get("x-forwarded-host") ?? req?.headers.get("host");
   return host && !/^localhost|^127\./.test(host) ? `https://${host}` : null;
 }
+
+/** Where the shop's own app lives, for links in emails to the shop (Calls screen). Set STAFF_APP_ORIGIN so they open on the address the phone app was added from. */
+export function staffOrigin(req?: Request): string | null {
+  const env = process.env.STAFF_APP_ORIGIN?.trim().replace(/\/$/, "");
+  return env || publicOrigin(req);
+}

@@ -3,7 +3,7 @@ import { bookingStore } from "@/lib/booking";
 import { agentAllowed, agentArgs, say } from "@/lib/agentAuth";
 import { noteCall } from "@/lib/calls";
 import { db } from "@/lib/db";
-import { publicOrigin } from "@/lib/origin";
+import { publicOrigin, staffOrigin } from "@/lib/origin";
 import { sendEmail, senderFor } from "@/lib/mail";
 import { pushAlert } from "@ce/core";
 import { callAlertHtml, callAlertSubject, callAlertText } from "@/lib/callAlertEmail";
@@ -41,7 +41,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const st = bookingSettings((await db().query(`SELECT booking FROM merchants WHERE id = $1`, [store.id])).rows[0]?.booking);
   const origin = publicOrigin(req);
   if (st.notifyEmail) {
-    const alert = { storeName: store.name, name, phone, email, question, urgent, link: origin ? `${origin}/calls` : null };
+    const alert = { storeName: store.name, name, phone, email, question, urgent, link: staffOrigin(req) ? `${staffOrigin(req)}/calls` : null };
     await sendEmail({
       to: st.notifyEmail, subject: callAlertSubject(alert),
       text: callAlertText(alert), html: callAlertHtml(alert),
