@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { db } from "./db";
 
 /** The one key pair that signs our alerts. Made the first time it's needed and kept in the database, so there is nothing to paste anywhere. */
