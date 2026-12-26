@@ -19,9 +19,9 @@ export async function POST(req: Request) {
   return say({
     found: true, street: f.street, city: f.city, state: f.state, zip: f.zip, exact: f.exact,
     tell_agent: f.exact
-      ? `Read this back and ask if it is right: ${f.street}, ${f.city}, ${f.zip}. If yes, use these exact values for the booking.`
+      ? `Read this back, digit by digit for the house number and ZIP, including the state, and ask if it is right: ${f.street}, ${f.city}, ${f.state}, ${f.zip}. If they correct anything, call check_address again with the corrected words plus the state. If yes, use these exact values for the booking.`
       : f.street
-        ? "I could not match that exact address. Ask them to repeat the street number and name, and the town."
-        : `The ZIP is in ${f.city}, ${f.zip}. Ask for the street address in ${f.city}.`,
+        ? "I could not match that exact address. Ask them to say the house number digit by digit, then the street, the town, the state and the ZIP."
+        : `The ZIP is in ${f.city}, ${f.state}, ${f.zip}. Ask for the house number and street in ${f.city}.`,
   });
 }
