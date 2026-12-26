@@ -46,6 +46,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [f, setF] = useState({ projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" });
+  const [propType, setPropType] = useState("");
   const [day, setDay] = useState("");
   const [start, setStart] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -135,12 +136,12 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       setF((x) => ({ ...x, street: j.exact && j.street ? j.street : x.street, city: x.city.trim() || j.city || "", zip: /^\d{5}$/.test(x.zip.trim()) ? x.zip : j.zip || "" }));
     } catch { /* typing it by hand still works */ }
   }
-  const doneAddress = f.street.trim().length >= 4 && f.city.trim().length >= 2 && /^\d{5}$/.test(f.zip.trim());
+  const doneAddress = f.street.trim().length >= 4 && f.city.trim().length >= 2 && /^\d{5}$/.test(f.zip.trim()) && !!propType;
   const doneTime = !!start;
   const doneContact = !!f.firstName.trim() && !!f.lastName.trim() && digits(f.phone).length === 10 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const steps = [
     { label: "Project", done: doneProject, value: f.projectType || null, todo: f.projectType ? "Add a few words about the job" : "Pick the project" },
-    { label: "Address", done: doneAddress, value: doneAddress ? `${f.street.trim()}${f.unit.trim() ? `, ${f.unit.trim()}` : ""}, ${f.city.trim()}` : null, todo: "Add the job address" },
+    { label: "Address", done: doneAddress, value: doneAddress ? `${f.street.trim()}${f.unit.trim() ? `, ${f.unit.trim()}` : ""}, ${f.city.trim()}` : null, todo: "Add the job address and property type" },
     { label: "Time", done: doneTime, value: startLabel && startDay ? `${dayFmt(startDay, { weekday: "short", month: "short", day: "numeric" })} at ${startLabel}` : null, todo: "Pick a day and time" },
     { label: "Contact", done: doneContact, value: doneContact ? `${f.firstName.trim()} ${f.lastName.trim()}` : null, todo: "Add your name, phone and email" },
   ];
@@ -162,7 +163,8 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   }
 
   async function submit() {
-    const req = { ...f, start };
+    if (!propType) { setErr("Tell us if the property is residential or commercial."); return; }
+    const req = { ...f, details: `Property: ${propType}. ${f.details}`, start };
     const problems = checkBookingRequest(req);
     if (problems.length) { setErr(problems[0]); return; }
     setBusy(true); setErr("");
@@ -386,6 +388,15 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                 <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>
               </div>
             )}
+            <div className="mt-4" role="radiogroup" aria-label="Property type">
+              <p className="mb-2 text-sm font-semibold">Type of property</p>
+              <div className="flex flex-wrap gap-2">
+                {["Residential", "Commercial", "Other"].map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={propType === t} onClick={() => { setPropType(t); setErr(""); }}
+                    className={`rounded-xl border px-4 py-2 text-sm font-medium ${propType === t ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-edge bg-white"}`}>{t}</button>
+                ))}
+              </div>
+            </div>
           </Step>
 
           <Step n={3} title="Pick a time" hint="Morning visits. Tap a day, then a time." done={doneTime}>
