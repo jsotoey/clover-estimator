@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import StoreSwitcher from "./StoreSwitcher";
 import StoreSettings from "./StoreSettings";
+import BookingConnections from "./BookingConnections";
 import { TopBar, BottomNav, SectionLabel, card, btnPrimary, btnSecondary, fmtWhen } from "./ui";
 
 type Store = { id: number; name: string; cloverName: string; taxRate: number; depositPercent: number; lastSignIn: string | null };
@@ -70,6 +71,7 @@ export default function StoresAdmin({ businessName }: { businessName: string }) 
                 className={`h-11 rounded-xl border text-sm font-semibold ${editing === s.id ? "border-brand bg-brand-soft text-brand-dark" : "border-edge bg-white"}`}>Settings</button>
             </div>
             {editing === s.id && <StoreSettings id={s.id} onSaved={load} />}
+            {editing === s.id && <BookingConnections id={s.id} />}
             {editing === s.id && <StorePin id={s.id} name={s.name} />}
           </section>
         ))}
