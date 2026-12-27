@@ -9,6 +9,7 @@ RUN pnpm install --filter web... --no-frozen-lockfile
 COPY packages/core packages/core
 COPY apps/web apps/web
 COPY prompts prompts
+COPY db db
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter web build
 ENV NODE_ENV=production
