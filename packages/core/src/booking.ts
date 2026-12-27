@@ -38,6 +38,8 @@ export interface BookingSettings {
   changeHours: number;        // customers can cancel or move a visit themselves until this many hours before it; after that they call or text
   websiteUrl: string | null;  // the shop's website, linked in emails and calendar entries
   shopHours: string[];        // the shop's opening hours, one line each, shown in the footer of the booking and visit pages
+  reviewUrl: string | null;   // the shop's Google review link (https); review requests are only sent when this is set
+  reviewAuto: boolean;        // send a review request automatically when a job is marked complete (off by default)
   returningLookup: boolean;   // booking page offers "same address as last time?" after a known phone number is typed (off by default)
 }
 
@@ -70,6 +72,8 @@ export const DEFAULT_BOOKING: BookingSettings = {
   changeHours: 24,
   websiteUrl: null,
   shopHours: [],
+  reviewUrl: null,
+  reviewAuto: false,
   returningLookup: false,
 };
 
@@ -138,6 +142,8 @@ export function bookingSettings(raw: unknown): BookingSettings {
     changeHours: num(r.changeHours, DEFAULT_BOOKING.changeHours, 0, 168),
     websiteUrl: typeof r.websiteUrl === "string" && /^https:\/\/[^\s]+\.[^\s]+$/.test(r.websiteUrl.trim()) ? r.websiteUrl.trim().slice(0, 200) : null,
     shopHours: Array.isArray(r.shopHours) ? r.shopHours.filter((h): h is string => typeof h === "string" && !!h.trim()).map((h) => h.trim().slice(0, 60)).slice(0, 8) : [],
+    reviewUrl: typeof r.reviewUrl === "string" && /^https:\/\/[^\s]+\.[^\s]+$/.test(r.reviewUrl.trim()) ? r.reviewUrl.trim().slice(0, 300) : null,
+    reviewAuto: r.reviewAuto === true,
     returningLookup: r.returningLookup === true,
     mailFrom: typeof r.mailFrom === "string" && /^[^<>]*<[^\s@<>]+@[^\s@<>]+>$|^[^\s@<>]+@[^\s@<>]+$/.test(r.mailFrom.trim()) ? r.mailFrom.trim() : null,
   };

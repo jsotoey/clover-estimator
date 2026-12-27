@@ -1,11 +1,14 @@
 import { db } from "@/lib/db";
 import { getSession, unauthorized, ownsEstimate } from "@/lib/session";
+import { bookingSettings } from "@ce/core";
+import { sendReviewRequest } from "@/lib/reviews";
 
 /**
  * The install's next steps, from the estimate screen:
  *   arrived  materials are in: the penciled-in date is confirmed
  *   delayed  materials are late: move the install to a new date (not before the earliest allowed)
  *   retry    booking in Clover failed: try again
+ *   complete the job is finished: mark it done, and (if the shop turned it on and set a Google link) ask for a review
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await getSession();
@@ -36,6 +39,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const r = await db().query(
       `UPDATE installs SET status = 'to_book', error = NULL, updated_at = now() WHERE estimate_id = $1 AND status = 'failed'`, [id]);
     return r.rowCount ? Response.json({ ok: true }) : Response.json({ error: "Nothing to retry" }, { status: 400 });
+  }
+  if (action === "complete") {
+    const r = await db().query(
+      `UPDATE installs SET status = 'done', updated_at = now() WHERE estimate_id = $1 AND status NOT IN ('cancelled') RETURNING status`, [id]);
+    if (!r.rowCount) return Response.json({ error: "No install to complete" }, { status: 400 });
+    const m = await db().query(`SELECT booking FROM merchants WHERE id = $1`, [s.merchant.id]);
+    const st = bookingSettings(m.rows[0]?.booking);
+    let review: "sent" | "off" | "skipped" = "off";
+    if (st.reviewAuto && st.reviewUrl) review = (await sendReviewRequest(s.merchant.id, id, "auto")).ok ? "sent" : "skipped";
+    return Response.json({ ok: true, review });
   }
   return Response.json({ error: "Unknown action" }, { status: 400 });
 }

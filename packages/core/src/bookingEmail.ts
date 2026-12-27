@@ -237,3 +237,19 @@ export function callReceivedNotice(o: { storeName: string; s: BookingSettings; n
 ${call ? `<p style="margin:0 0 4px;font-size:15px;line-height:1.5">${esc(call)}</p>` : ""}${signatureHtml(s, o.storeName)}`, "");
   return { to: o.email, subject: head, text, html };
 }
+
+/** Ask a customer for a Google review after a finished job. No review link: nothing is sent. */
+export function reviewRequestEmail(o: { storeName: string; s: BookingSettings; to: string; firstName: string }): Email | null {
+  const { s } = o;
+  if (!s.reviewUrl || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.to)) return null;
+  const name = o.firstName.trim();
+  const hi = name ? `Hi ${name},` : "Hi,";
+  const head = name ? `How did we do, ${name}?` : "How did we do?";
+  const line = `Thanks for choosing ${o.storeName}. If you're happy with the work, a quick Google review helps a small shop a lot. It takes about a minute.`;
+  const text = [hi, "", line, "", o.s.reviewUrl, "", o.s.signature ?? o.storeName].join("\n");
+  const html = layout(head, `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${esc(hi)}</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${esc(line)}</p>
+<p style="margin:0 0 16px"><a href="${esc(s.reviewUrl)}" style="display:inline-block;background:#1F6B45;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Leave a Google review</a></p>
+<p style="margin:0;font-size:15px;line-height:1.5">${nl2br(o.s.signature ?? o.storeName)}</p>`, o.storeName);
+  return { to: o.to, subject: `How did we do? ${o.storeName}`, text, html, replyTo: s.notifyEmail ?? undefined };
+}

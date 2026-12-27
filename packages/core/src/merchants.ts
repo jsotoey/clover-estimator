@@ -1,3 +1,5 @@
+import { RETURNING_SQL } from "./returning";
+import { REVIEWS_SQL } from "./reviews";
 /**
  * Multi-store support. Shared by the web app and the worker so either can create the tables first
  * (Railway may deploy the web app before the laptop worker updates). Idempotent.
@@ -192,7 +194,7 @@ CREATE TABLE IF NOT EXISTS call_reviews (
   fix_applied boolean NOT NULL DEFAULT false,
   fix_note    text,
   reviewed_at timestamptz NOT NULL DEFAULT now()
-);`;
+);` + RETURNING_SQL + REVIEWS_SQL;
 
 /** Rows created before multi-store support belong to the first store. */
 export const BACKFILL_SQL = `

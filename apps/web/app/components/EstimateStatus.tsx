@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SectionLabel, card, heroCard, Progress, btnPrimary, btnSecondary, btnDanger, money, fmtWhen, fmtDay } from "./ui";
 import { stage } from "@/lib/stage";
 import { nextOpenInvoice, canSend, isLocked } from "@/lib/invoiceFlow";
@@ -145,6 +145,28 @@ function invoiceStep(id: string, inv: InvoiceInfo, accepted: boolean, name: stri
   }
 }
 
+/** "Ask for a Google review": sends the shop's review link to the customer, once per job. */
+function ReviewAsk({ id }: { id: string }) {
+  const [sent, setSent] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { fetch(`/api/estimates/${id}/review`, { cache: "no-store" }).then((r) => r.json()).then((j) => setSent(!!j.sent)).catch(() => {}); }, [id]);
+  async function ask() {
+    setBusy(true); setMsg("");
+    const r = await fetch(`/api/estimates/${id}/review`, { method: "POST" });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false); setMsg(j.message ?? "That didn't work."); if (j.ok) setSent(true);
+  }
+  if (sent === null) return null;
+  return (
+    <div className="mt-1.5 flex flex-col gap-2">
+      {sent ? <p className="text-[13px] text-muted">Google review requested.</p>
+        : <button disabled={busy} onClick={ask} className="h-10 self-start rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-white disabled:opacity-50">Ask for a Google review</button>}
+      {msg && <p className="text-[13px] text-muted">{msg}</p>}
+    </div>
+  );
+}
+
 function InstallStep({ id, i, agreed }: { id: string; i: InstallInfo; agreed?: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -152,12 +174,12 @@ function InstallStep({ id, i, agreed }: { id: string; i: InstallInfo; agreed?: s
   const when = `${fmtDay(i.date)}${i.crew ? ` · ${i.crew}` : ""}`;
   const mat = i.materials === "ordered" ? "waiting on materials" : i.materials === "delayed" ? "materials delayed" : i.materials === "arrived" ? "materials in" : "";
   const testRun = (i.error ?? "").startsWith("Test run");
-  async function act(action: "arrived" | "delayed" | "retry", date?: string) {
+  async function act(action: "arrived" | "delayed" | "retry" | "complete", date?: string) {
     setBusy(true); setMsg("");
     const r = await fetch(`/api/estimates/${id}/install`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, date }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false); setMoving(false);
-    setMsg(r.ok ? (action === "arrived" ? "Install confirmed." : action === "delayed" ? "New date saved." : "Trying again…") : j.error ?? "That didn't work.");
+    setMsg(r.ok ? (action === "complete" ? (j.review === "sent" ? "Job complete. Review request sent." : "Job complete.") : action === "arrived" ? "Install confirmed." : action === "delayed" ? "New date saved." : "Trying again…") : j.error ?? "That didn't work.");
   }
   const actions = (
     <div className="mt-1.5 flex flex-col gap-2">
@@ -165,6 +187,7 @@ function InstallStep({ id, i, agreed }: { id: string; i: InstallInfo; agreed?: s
         {i.materials !== "arrived" && i.materials !== "none" && (
           <button disabled={busy} onClick={() => act("arrived")} className="h-10 rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-white disabled:opacity-50">Materials in</button>
         )}
+        <button disabled={busy} onClick={() => act("complete")} className="h-10 rounded-[10px] border border-edge bg-white px-3 text-[13px] font-semibold">Job complete</button>
         <button disabled={busy} onClick={() => setMoving((v) => !v)} className="h-10 rounded-[10px] border border-edge bg-white px-3 text-[13px] font-semibold">
           {i.materials === "arrived" || i.materials === "none" ? "Change date" : "Delayed"}
         </button>
@@ -180,7 +203,7 @@ function InstallStep({ id, i, agreed }: { id: string; i: InstallInfo; agreed?: s
   );
   switch (i.status) {
     case "confirmed": return <Step state="done" title={`Install confirmed · ${when}`} sub={mat ? `Materials ${mat.replace("materials ", "")}` : undefined}>{actions}</Step>;
-    case "done": return <Step state="done" title={`Installed · ${when}`} />;
+    case "done": return <Step state="done" title={`Installed · ${when}`}><ReviewAsk id={id} /></Step>;
     case "cancelled": return null;
     case "failed":
       return (

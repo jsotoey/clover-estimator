@@ -83,24 +83,44 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       else { setAddrQ(sg.text); setManual(true); }
     } catch { setAddrQ(sg.text); setManual(true); } finally { setPicking(false); }
   }
-  const [back, setBack] = useState<{ id: string; masked: string }[] | null>(null);
+  const [hint, setHint] = useState("");
+  const [phase, setPhase] = useState<"idle" | "sent" | "verified">("idle");
+  const [code, setCode] = useState("");
+  const [grant, setGrant] = useState("");
+  const [opts, setOpts] = useState<{ id: string; label: string }[]>([]);
   const [backMsg, setBackMsg] = useState("");
   const phone10 = digits(f.phone).replace(/^1(?=\d{10}$)/, "");
-  /** Known number typed in the contact step: offer the saved address (masked) or a new one. */
+  /** Known number typed in the contact step: offer to email a code to the address on file (nothing is shown before that). */
   useEffect(() => {
-    setBack(null);
+    setHint(""); setPhase("idle"); setCode(""); setGrant(""); setOpts([]); setBackMsg("");
     if (!returning || phone10.length !== 10) return;
     let live = true;
     fetch(`/api/book/${slug}/returning?phone=${phone10}`, { cache: "no-store" }).then((r) => r.json())
-      .then((j) => { if (live && j.found) { setBack(j.options); setBackMsg(""); } }).catch(() => {});
+      .then((j) => { if (live && j.found) setHint(j.hint); }).catch(() => {});
     return () => { live = false; };
   }, [phone10, returning, slug]);
+  const post = (body: object) => fetch(`/api/book/${slug}/returning`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: phone10, ...body }) }).then((r) => r.json());
+  async function sendCode() {
+    try {
+      const j = await post({ action: "send" });
+      if (j.sent) { setPhase("sent"); setBackMsg(`We emailed a 6-digit code to ${j.hint}.`); }
+      else if (j.wait) { setPhase("sent"); setBackMsg("A code was just sent. Check your email, or try again in a minute."); }
+      else setBackMsg("Couldn't send a code. You can fill in your details here instead.");
+    } catch { setBackMsg("Couldn't send a code. You can fill in your details here instead."); }
+  }
+  async function checkCode() {
+    try {
+      const j = await post({ action: "verify", code });
+      if (j.ok) { setGrant(j.grant); setOpts(j.options); setPhase("verified"); setCode(""); setBackMsg(""); }
+      else setBackMsg(j.expired ? "That code expired. Ask for a new one." : "That code didn't match. Try again.");
+    } catch { setBackMsg("Couldn't check the code. Try again."); }
+  }
   async function useAddress(id: string) {
     try {
-      const j = await (await fetch(`/api/book/${slug}/returning`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: phone10, id }) })).json();
+      const j = await post({ id, grant });
       if (!j.found) { setBackMsg("Couldn't load that one. Add the address in the address step."); return; }
-      setF((x) => ({ ...x, street: j.street, unit: j.unit, city: j.city, zip: j.zip, firstName: x.firstName || j.firstName, lastName: x.lastName || j.lastName }));
-      setAddrQ(`${j.street}, ${j.city} ${j.zip}`); setManual(false); setBack(null); setBackMsg("Address filled in. Change it any time in the address step.");
+      setF((x) => ({ ...x, street: j.street, unit: j.unit, city: j.city, zip: j.zip, firstName: x.firstName || j.firstName, lastName: x.lastName || j.lastName, email: x.email || j.email }));
+      setAddrQ(`${j.street}, ${j.city} ${j.zip}`); setManual(false); setHint(""); setPhase("idle"); setBackMsg("Details filled in. Change anything in the steps below.");
     } catch { setBackMsg("Couldn't load that one. Add the address in the address step."); }
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setF({ ...f, [k]: e.target.value }); setErr(""); };
@@ -353,13 +373,28 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
               <Field label="Mobile phone"><input className={input} type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} placeholder="(908) 555-0123" /></Field>
               <Field label="Email"><input className={input} type="email" autoComplete="email" value={f.email} onChange={set("email")} placeholder="you@email.com" /></Field>
             </div>
-            {back && (
+            {hint && phase === "idle" && (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Returning customer">
+                <p className="text-sm font-semibold">Welcome back? We can fill in your details.</p>
+                <p className="text-sm text-muted">We'll email a 6-digit code to {hint} so only you can use it.</p>
+                <button type="button" onClick={sendCode} className="rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white">Email me a code</button>
+                <button type="button" onClick={() => setHint("")} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">No thanks, I'll type it</button>
+              </div>
+            )}
+            {phase === "sent" && (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Enter your code">
+                <input className={input} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="6-digit code" />
+                <button type="button" disabled={code.length !== 6} onClick={checkCode} className="rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirm</button>
+                <button type="button" onClick={sendCode} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">Send a new code</button>
+              </div>
+            )}
+            {phase === "verified" && (
               <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Saved addresses">
-                <p className="text-sm font-semibold">Welcome back! Same address as before?</p>
-                {back.map((o) => (
-                  <button key={o.id} type="button" onClick={() => useAddress(o.id)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">{o.masked}</button>
+                <p className="text-sm font-semibold">Thanks! Which address?</p>
+                {opts.map((o) => (
+                  <button key={o.id} type="button" onClick={() => useAddress(o.id)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">{o.label}</button>
                 ))}
-                <button type="button" onClick={() => { setBack(null); setBackMsg("New address: add it in the address step."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
+                <button type="button" onClick={() => { setPhase("idle"); setHint(""); setBackMsg("New address: add it in the address step."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
               </div>
             )}
             {backMsg && <p className="mt-2 text-sm text-muted" role="status">{backMsg}</p>}
