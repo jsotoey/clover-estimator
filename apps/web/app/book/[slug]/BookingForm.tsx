@@ -15,19 +15,19 @@ const Check = ({ size = 14 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 );
 
-function Step({ n, title, hint, done, children }: { n: number; title: string; hint?: string; done: boolean; children: React.ReactNode }) {
+function Step({ n, title, hint, done, glass, children }: { n: number; title: string; hint?: string; done: boolean; glass?: boolean; children: React.ReactNode }) {
   return (
     <section aria-labelledby={`step-${n}`}
-      className={`rounded-[20px] border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] transition-colors sm:p-6 ${done ? "border-[color-mix(in_srgb,var(--accent)_35%,white)]" : "border-line"}`}>
+      className={`rounded-[20px] border bg-white p-5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] transition-colors sm:p-6 ${done ? (glass ? "border-ink/40" : "border-[color-mix(in_srgb,var(--accent)_35%,white)]") : "border-line"}`}>
       <div className="mb-4 flex items-center gap-3">
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${done ? "bg-[var(--accent)] text-white" : "bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-[var(--accent)]"}`}>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${done ? (glass ? "bg-ink text-white" : "bg-[var(--accent)] text-white") : (glass ? "bg-ink/10 text-ink" : "bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-[var(--accent)]")}`}>
           {done ? <Check size={16} /> : n}
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={`step-${n}`} className="font-display text-lg font-bold leading-tight sm:text-xl">{title}</h2>
           {hint && <p className="text-sm text-muted">{hint}</p>}
         </div>
-        {done && <span className="hidden text-xs font-semibold text-[var(--accent)] sm:inline">Done</span>}
+        {done && <span className={`hidden text-xs font-semibold sm:inline ${glass ? "text-ink" : "text-[var(--accent)]"}`}>Done</span>}
       </div>
       {children}
     </section>
@@ -120,6 +120,26 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedDay = useMemo(() => info?.days.find((d) => d.date === day), [info, day]);
+  /** Month-style grid: whole weeks around the bookable days; days outside the window stay blank. */
+  const { calCells, calTitle } = useMemo(() => {
+    const all = info?.days ?? [];
+    let end = all.length; while (end > 0 && !all[end - 1].slots.length) end--; // no trailing closed days
+    const days = all.slice(0, end);
+    if (!days.length) return { calCells: [] as { date: string; inRange: boolean; open: boolean; first: boolean }[], calTitle: "" };
+    const byDate = new Map(days.map((d) => [d.date, d]));
+    const toD = (s: string) => new Date(`${s}T12:00:00Z`);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const first = toD(days[0].date), last = toD(days[days.length - 1].date);
+    const from = new Date(first); from.setUTCDate(from.getUTCDate() - from.getUTCDay());
+    const to = new Date(last); to.setUTCDate(to.getUTCDate() + (6 - to.getUTCDay()));
+    const cells: { date: string; inRange: boolean; open: boolean; first: boolean }[] = [];
+    for (let d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+      const s = iso(d), hit = byDate.get(s);
+      cells.push({ date: s, inRange: !!hit, open: !!hit && hit.slots.length > 0, first: !!hit && (s === days[0].date || d.getUTCDate() === 1) });
+    }
+    const m1 = dayFmt(days[0].date, { month: "long" }), m2 = dayFmt(days[days.length - 1].date, { month: "long" });
+    return { calCells: cells, calTitle: m1 === m2 ? m1 : `${m1} – ${m2}` };
+  }, [info]);
   const startLabel = info?.days.flatMap((d) => d.slots).find((s) => s.start === start)?.label;
   const startDay = info?.days.find((d) => d.slots.some((s) => s.start === start))?.date;
 
@@ -141,10 +161,10 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   const doneTime = !!start;
   const doneContact = !!f.firstName.trim() && !!f.lastName.trim() && digits(f.phone).length === 10 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const steps = [
-    { label: "Project", done: doneProject, value: f.projectType || null, todo: f.projectType ? "Add a few words about the job" : "Pick the project" },
-    { label: "Address", done: doneAddress, value: doneAddress ? `${f.street.trim()}${f.unit.trim() ? `, ${f.unit.trim()}` : ""}, ${f.city.trim()}` : null, todo: "Add the job address and property type" },
-    { label: "Time", done: doneTime, value: startLabel && startDay ? `${dayFmt(startDay, { weekday: "short", month: "short", day: "numeric" })} at ${startLabel}` : null, todo: "Pick a day and time" },
     { label: "Contact", done: doneContact, value: doneContact ? `${f.firstName.trim()} ${f.lastName.trim()}` : null, todo: "Add your name, phone and email" },
+    { label: "Address", done: doneAddress, value: doneAddress ? `${f.street.trim()}${f.unit.trim() ? `, ${f.unit.trim()}` : ""}, ${f.city.trim()}` : null, todo: "Add the job address and property type" },
+    { label: "Project", done: doneProject, value: f.projectType || null, todo: f.projectType ? "Add a few words about the job" : "Pick the project" },
+    { label: "Time", done: doneTime, value: startLabel && startDay ? `${dayFmt(startDay, { weekday: "short", month: "short", day: "numeric" })} at ${startLabel}` : null, todo: "Pick a day and time" },
   ];
   const left = steps.filter((s) => !s.done).length;
   const ready = left === 0;
@@ -207,6 +227,8 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
     : { "--accent": accent }) as unknown as React.CSSProperties;
   const input = "h-12 w-full rounded-xl border border-edge bg-white px-3.5 text-base outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_15%,transparent)]";
 
+  /** Selected chip: black on the Leal glass look, the store accent everywhere else. */
+  const sel = glass ? "border-ink bg-ink text-white" : "border-[var(--accent)] bg-[var(--accent)] text-white";
   const frame: FrameInfo = { name, accent, glass, phone: info?.phone ?? null, website: info?.website ?? null, hours: info?.hours ?? [] };
   const header = (
     <header className={`relative overflow-hidden text-white ${glass ? "bg-[#080b10]" : "bg-[var(--accent)]"}`}>
@@ -288,19 +310,19 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   }
 
   const summary = (
-    <div className="rounded-[20px] border border-line bg-white p-5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+    <div className={`rounded-[20px] border p-5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] ${glass ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>
       <p className="font-display text-lg font-bold">Your visit</p>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,white)]">
-        <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-500" style={{ width: `${((4 - left) / 4) * 100}%` }} />
+      <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${glass ? "bg-white/15" : "bg-[color-mix(in_srgb,var(--accent)_12%,white)]"}`}>
+        <div className={`h-full rounded-full transition-all duration-500 ${glass ? "bg-gradient-to-r from-[#2e9bd6] to-[#63d0ea]" : "bg-[var(--accent)]"}`} style={{ width: `${((4 - left) / 4) * 100}%` }} />
       </div>
-      <p className="mt-2 text-xs font-semibold text-muted">{ready ? "Everything's filled in" : `${left} step${left > 1 ? "s" : ""} left`}</p>
+      <p className={`mt-2 text-xs font-semibold ${glass ? "text-white/60" : "text-muted"}`}>{ready ? "Everything's filled in" : `${left} step${left > 1 ? "s" : ""} left`}</p>
       <ul className="mt-4 flex flex-col gap-3">
         {steps.map((s) => (
           <li key={s.label} className="flex gap-3">
-            <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${s.done ? "bg-[var(--accent)] text-white" : "border-2 border-edge"}`}>{s.done && <Check size={12} />}</span>
+            <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${s.done ? (glass ? "bg-[#63d0ea] text-ink" : "bg-[var(--accent)] text-white") : (glass ? "border-2 border-white/30" : "border-2 border-edge")}`}>{s.done && <Check size={12} />}</span>
             <span className="min-w-0">
-              <span className="block text-xs font-bold uppercase tracking-wide text-muted">{s.label}</span>
-              <span className={`block truncate text-sm ${s.done || s.value ? "font-semibold text-ink" : "text-muted"}`}>{s.value ?? s.todo}</span>
+              <span className={`block text-xs font-bold uppercase tracking-wide ${glass ? "text-white/60" : "text-muted"}`}>{s.label}</span>
+              <span className={`block truncate text-sm ${s.done || s.value ? (glass ? "font-semibold text-white" : "font-semibold text-ink") : (glass ? "text-white/60" : "text-muted")}`}>{s.value ?? s.todo}</span>
             </span>
           </li>
         ))}
@@ -310,7 +332,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
 
   const bookButton = (
     <button type="button" onClick={submit} disabled={busy || !info}
-      className={`flex h-[54px] w-full items-center justify-center rounded-2xl px-4 text-base font-semibold transition ${ready ? "bg-[var(--accent)] text-white shadow-[0_6px_20px_color-mix(in_srgb,var(--accent)_35%,transparent)]" : "bg-[#E4E1D8] text-muted"} disabled:opacity-60`}>
+      className={`flex h-[54px] w-full items-center justify-center rounded-2xl px-4 text-base font-semibold transition ${ready ? (glass ? "bg-gradient-to-r from-[#2e9bd6] to-[#63d0ea] text-[#06121c] shadow-[0_6px_20px_rgba(46,155,214,0.35)]" : "bg-[var(--accent)] text-white shadow-[0_6px_20px_color-mix(in_srgb,var(--accent)_35%,transparent)]") : "bg-[#E4E1D8] text-muted"} disabled:opacity-60`}>
       {busy ? "Booking…" : ready && startLabel && startDay ? `Book ${dayFmt(startDay, { weekday: "short", month: "short", day: "numeric" })} at ${startLabel}` : ready ? "Book my visit" : `Book my visit · ${left} step${left > 1 ? "s" : ""} left`}
     </button>
   );
@@ -324,13 +346,74 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           {loadErr && <p className="rounded-xl bg-bad-soft p-3 text-sm text-bad">{loadErr}</p>}
 
-          <Step n={1} title="What's the project?" done={doneProject}>
+          <Step glass={glass} n={1} title="Who are we visiting?" hint="Your name and phone first, so we can confirm and reach you." done={doneContact}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="First name"><input className={input} autoComplete="given-name" value={f.firstName} onChange={set("firstName")} /></Field>
+              <Field label="Last name"><input className={input} autoComplete="family-name" value={f.lastName} onChange={set("lastName")} /></Field>
+              <Field label="Mobile phone"><input className={input} type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} placeholder="(908) 555-0123" /></Field>
+              <Field label="Email"><input className={input} type="email" autoComplete="email" value={f.email} onChange={set("email")} placeholder="you@email.com" /></Field>
+            </div>
+            {back && (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Saved addresses">
+                <p className="text-sm font-semibold">Welcome back! Same address as before?</p>
+                {back.map((o) => (
+                  <button key={o.id} type="button" onClick={() => useAddress(o.id)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">{o.masked}</button>
+                ))}
+                <button type="button" onClick={() => { setBack(null); setBackMsg("New address: add it in the address step."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
+              </div>
+            )}
+            {backMsg && <p className="mt-2 text-sm text-muted" role="status">{backMsg}</p>}
+            {/* Only bots fill this in. */}
+            <input tabIndex={-1} aria-hidden="true" autoComplete="off" className="absolute -left-[9999px] h-0 w-0 opacity-0" name="company" value={f.company} onChange={set("company")} />
+          </Step>
+
+          <Step glass={glass} n={2} title="Where's the job?" done={doneAddress}>
+            {!manual ? (
+              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                <div className="relative">
+                  <Field label="Job address">
+                    <input className={input} autoComplete="off" autoCorrect="off" value={addrQ} onChange={(e) => typeAddress(e.target.value)} placeholder="Start typing the address" aria-autocomplete="list" />
+                  </Field>
+                  {sugs.length > 0 && (
+                    <ul className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-xl border border-edge bg-white shadow-lg" role="listbox">
+                      {sugs.map((sg) => (
+                        <li key={sg.id}><button type="button" role="option" aria-selected="false" onClick={() => pickSuggestion(sg)} className="block w-full px-3 py-2.5 text-left text-sm hover:bg-black/5">{sg.text}</button></li>
+                      ))}
+                    </ul>
+                  )}
+                  {picking && <p className="mt-1 text-sm text-muted">Checking address…</p>}
+                  {doneAddress && !picking && <p className="mt-1 text-sm font-semibold text-[var(--accent)]" role="status">✓ Confirmed: {f.street}, {f.city} {f.zip}</p>}
+                  <button type="button" onClick={() => setManual(true)} className="mt-1 text-sm text-muted underline">Can't find it? Enter it yourself</button>
+                </div>
+                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} onBlur={finishAddress} placeholder="123 Main St" /></Field>
+                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
+                <Field label="Town"><input className={input} autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Union" /></Field>
+                <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>
+              </div>
+            )}
+            <div className="mt-4" role="radiogroup" aria-label="Property type">
+              <p className="mb-2 text-sm font-semibold">Type of property</p>
+              <div className="flex flex-wrap gap-2">
+                {["Residential", "Commercial", "Other"].map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={propType === t} onClick={() => { setPropType(t); setErr(""); }}
+                    className={`rounded-xl border px-4 py-2 text-sm font-medium ${propType === t ? sel : "border-edge bg-white"}`}>{t}</button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted">Residential: a house or a home you own. Commercial: a business, store, office or apartment building. Other: anything else, and we&apos;ll sort it out.</p>
+            </div>
+          </Step>
+
+          <Step glass={glass} n={3} title="What's the project?" done={doneProject}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Project type">
               {(info?.projectTypes ?? []).map((t) => {
                 const on = f.projectType === t;
                 return (
                   <button key={t} type="button" role="radio" aria-checked={on} onClick={() => { setF({ ...f, projectType: t }); setErr(""); }}
-                    className={`min-h-12 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold leading-tight transition ${on ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-[var(--accent)] ring-2 ring-[var(--accent)]" : "border-edge bg-white hover:border-[var(--accent)]"}`}>{t}</button>
+                    className={`min-h-12 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold leading-tight transition ${on ? (glass ? "border-ink bg-ink text-white" : "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-[var(--accent)] ring-2 ring-[var(--accent)]") : "border-edge bg-white hover:border-[var(--accent)]"}`}>{t}</button>
                 );
               })}
             </div>
@@ -364,62 +447,30 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
             </div>
           </Step>
 
-          <Step n={2} title="Where's the job?" done={doneAddress}>
-            {!manual ? (
-              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-                <div className="relative">
-                  <Field label="Job address">
-                    <input className={input} autoComplete="off" autoCorrect="off" value={addrQ} onChange={(e) => typeAddress(e.target.value)} placeholder="Start typing the address" aria-autocomplete="list" />
-                  </Field>
-                  {sugs.length > 0 && (
-                    <ul className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-xl border border-edge bg-white shadow-lg" role="listbox">
-                      {sugs.map((sg) => (
-                        <li key={sg.id}><button type="button" role="option" aria-selected="false" onClick={() => pickSuggestion(sg)} className="block w-full px-3 py-2.5 text-left text-sm hover:bg-black/5">{sg.text}</button></li>
-                      ))}
-                    </ul>
-                  )}
-                  {picking && <p className="mt-1 text-sm text-muted">Checking address…</p>}
-                  {doneAddress && !picking && <p className="mt-1 text-sm font-semibold text-[var(--accent)]" role="status">✓ Confirmed: {f.street}, {f.city} {f.zip}</p>}
-                  <button type="button" onClick={() => setManual(true)} className="mt-1 text-sm text-muted underline">Can't find it? Enter it yourself</button>
-                </div>
-                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-                <Field label="Street address"><input className={input} autoComplete="address-line1" value={f.street} onChange={set("street")} onBlur={finishAddress} placeholder="123 Main St" /></Field>
-                <Field label="Apt or unit" optional><input className={input} autoComplete="address-line2" value={f.unit} onChange={set("unit")} placeholder="2B" /></Field>
-                <Field label="Town"><input className={input} autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Union" /></Field>
-                <Field label="ZIP code"><input className={input} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={f.zip} onChange={set("zip")} placeholder="07083" /></Field>
-              </div>
-            )}
-            <div className="mt-4" role="radiogroup" aria-label="Property type">
-              <p className="mb-2 text-sm font-semibold">Type of property</p>
-              <div className="flex flex-wrap gap-2">
-                {["Residential", "Commercial", "Other"].map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={propType === t} onClick={() => { setPropType(t); setErr(""); }}
-                    className={`rounded-xl border px-4 py-2 text-sm font-medium ${propType === t ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-edge bg-white"}`}>{t}</button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-muted">Residential: a house or a home you own. Commercial: a business, store, office or apartment building. Other: anything else, and we&apos;ll sort it out.</p>
-            </div>
-          </Step>
-
-          <Step n={3} title="Pick a time" hint="Morning visits. Tap a day, then a time." done={doneTime}>
+          <Step glass={glass} n={4} title="Pick a time" hint="Tap a day, then a time." done={doneTime}>
             {!info && !loadErr && <p className="text-sm text-muted">Loading open times…</p>}
             {info && (
               <>
-                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-3 sm:-mx-6 sm:px-6 sm:pb-4 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Day">
-                  {info.days.filter((d) => d.weekday !== "sun" || d.slots.length).map((d) => {
-                    const on = d.date === day, open = d.slots.length > 0;
-                    return (
-                      <button key={d.date} type="button" role="radio" aria-checked={on} disabled={!open} onClick={() => { setDay(d.date); setStart(""); }}
-                        className={`flex w-[70px] shrink-0 flex-col items-center rounded-2xl border py-2.5 transition ${on ? "border-[var(--accent)] bg-[var(--accent)] text-white" : open ? "border-edge bg-white hover:border-[var(--accent)]" : "border-line bg-paper text-edge line-through"}`}>
-                        <span className="text-xs font-semibold">{dayFmt(d.date, { weekday: "short" })}</span>
-                        <span className="text-xl font-bold leading-tight">{dayFmt(d.date, { day: "numeric" })}</span>
-                        <span className="text-[11px]">{dayFmt(d.date, { month: "short" })}</span>
-                      </button>
-                    );
-                  })}
+                <div className="mx-auto max-w-md">
+                  <p className="mb-2 text-center text-sm font-bold">{calTitle}</p>
+                  <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-muted" aria-hidden="true">
+                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => <span key={w} className="py-1">{w}</span>)}
+                  </div>
+                  <div className="grid grid-cols-7 gap-1" role="radiogroup" aria-label="Day">
+                    {calCells.map((c) => {
+                      const on = c.date === day;
+                      if (!c.inRange) return <span key={c.date} className="h-12" aria-hidden="true" />;
+                      return (
+                        <button key={c.date} type="button" role="radio" aria-checked={on} disabled={!c.open}
+                          aria-label={dayFmt(c.date, { weekday: "long", month: "long", day: "numeric" })}
+                          onClick={() => { setDay(c.date); setStart(""); }}
+                          className={`flex h-12 flex-col items-center justify-center rounded-xl border text-base font-bold leading-none transition ${on ? sel : c.open ? "border-edge bg-white hover:border-ink" : "border-transparent bg-transparent text-edge"}`}>
+                          {c.first && <span className={`mb-0.5 text-[9px] font-semibold uppercase ${on ? "text-white/70" : "text-muted"}`}>{dayFmt(c.date, { month: "short" })}</span>}
+                          {dayFmt(c.date, { day: "numeric" })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 {selectedDay && (
                   <>
@@ -427,7 +478,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                     <div className="mx-auto mt-3 grid max-w-md grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Time">
                       {selectedDay.slots.map((s) => (
                         <button key={s.start} type="button" role="radio" aria-checked={start === s.start} onClick={() => { setStart(s.start); setErr(""); }}
-                          className={`h-12 rounded-xl border text-sm font-semibold transition ${start === s.start ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-edge bg-white hover:border-[var(--accent)]"}`}>{s.label}</button>
+                          className={`h-12 rounded-xl border text-sm font-semibold transition ${start === s.start ? sel : "border-edge bg-white hover:border-ink"}`}>{s.label}</button>
                       ))}
                     </div>
                   </>
@@ -435,27 +486,6 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
                 {info.days.every((d) => !d.slots.length) && <p className="text-sm text-muted">No open times in the next two weeks. Please call us.</p>}
               </>
             )}
-          </Step>
-
-          <Step n={4} title="Your info" hint="So we can confirm and reach you on the day." done={doneContact}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="First name"><input className={input} autoComplete="given-name" value={f.firstName} onChange={set("firstName")} /></Field>
-              <Field label="Last name"><input className={input} autoComplete="family-name" value={f.lastName} onChange={set("lastName")} /></Field>
-              <Field label="Mobile phone"><input className={input} type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} placeholder="(908) 555-0123" /></Field>
-              <Field label="Email"><input className={input} type="email" autoComplete="email" value={f.email} onChange={set("email")} placeholder="you@email.com" /></Field>
-            </div>
-            {back && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-edge bg-white/70 p-3" role="group" aria-label="Saved addresses">
-                <p className="text-sm font-semibold">Welcome back! Same address as before?</p>
-                {back.map((o) => (
-                  <button key={o.id} type="button" onClick={() => useAddress(o.id)} className="rounded-xl border border-edge bg-white px-3 py-2 text-left text-sm font-medium">{o.masked}</button>
-                ))}
-                <button type="button" onClick={() => { setBack(null); setBackMsg("New address: add it in the address step."); }} className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--accent)]">A different address</button>
-              </div>
-            )}
-            {backMsg && <p className="mt-2 text-sm text-muted" role="status">{backMsg}</p>}
-            {/* Only bots fill this in. */}
-            <input tabIndex={-1} aria-hidden="true" autoComplete="off" className="absolute -left-[9999px] h-0 w-0 opacity-0" name="company" value={f.company} onChange={set("company")} />
           </Step>
         </div>
 
@@ -474,7 +504,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-xl flex-col gap-2 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
           <div className="flex items-center gap-2">
-            {steps.map((s) => <span key={s.label} className={`h-1.5 flex-1 rounded-full transition-colors ${s.done ? "bg-[var(--accent)]" : "bg-[#E4E1D8]"}`} />)}
+            {steps.map((s) => <span key={s.label} className={`h-1.5 flex-1 rounded-full transition-colors ${s.done ? (glass ? "bg-ink" : "bg-[var(--accent)]") : "bg-[#E4E1D8]"}`} />)}
           </div>
           {!ready && <p className="text-xs text-muted">Next: {steps.find((s) => !s.done)?.todo}</p>}
           {errorBox}
