@@ -8,6 +8,11 @@ describe("install dates", () => {
     // lands on Saturday Dec 12 -> Monday Dec 14
     expect(earliestInstall("2026-11-22", 18, 2)).toBe("2026-12-14");
   });
+  it("owner-chosen weeks: 1 week in stock, 3 weeks custom", () => {
+    // Paid Mon Dec 28 2026, no buffer
+    expect(earliestInstall("2026-12-28", 7, 0)).toBe("2027-01-04");
+    expect(earliestInstall("2026-12-28", 21, 0)).toBe("2027-01-18");
+  });
   it("helpers", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
     expect(nextWeekday("2026-11-28")).toBe("2026-11-30");

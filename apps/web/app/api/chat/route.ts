@@ -27,7 +27,9 @@ export async function POST(req: Request) {
       `SELECT s.name, s.lead_days FROM suppliers s JOIN merchants m ON m.id = s.merchant_id
        WHERE s.merchant_id = $1 AND s.active AND m.book_installs ORDER BY s.name`, [s.merchant.id]
     ).catch(() => ({ rows: [] as { name: string; lead_days: number }[] }))).rows.map((x) => ({ name: x.name, leadDays: x.lead_days }));
-    const turn = await runChatTurn(e.conversation as MessageParam[], userContent, { ...s.merchant, suppliers });
+    const bookInstalls = !!(await db().query<{ book_installs: boolean }>(`SELECT book_installs FROM merchants WHERE id = $1`, [s.merchant.id])
+      .catch(() => ({ rows: [] as { book_installs: boolean }[] }))).rows[0]?.book_installs;
+    const turn = await runChatTurn(e.conversation as MessageParam[], userContent, { ...s.merchant, suppliers, bookInstalls });
     // A new estimate replaces the old one. A message that changes nothing (a question, "looks good")
     // keeps the current estimate ready to approve; real changes come back as a new submit_estimate.
     const status = turn.review || (e.status === "ready_for_review" && e.estimate) ? "ready_for_review" : "drafting";

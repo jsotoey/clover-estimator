@@ -33,6 +33,7 @@ export const SUBMIT_ESTIMATE_TOOL = {
       taxable: { type: "boolean" },
       delivery: { type: "string", enum: ["email", "sms", "both"] },
       note: { type: "string", maxLength: 200 },
+      lead_weeks: { type: "integer", minimum: 1, maximum: 12, description: "Only for stores that book installs: how many weeks until the materials arrive, exactly as the owner chose it (1 = in stock). Leave out if there are no ordered materials." },
       supplier: { type: "string", description: "Only for stores with a supplier list: the supplier the materials come from, spelled exactly as listed" },
     },
   },

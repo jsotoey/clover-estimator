@@ -24,6 +24,13 @@ describe("chat helpers", () => {
     process.env.DEFAULT_DEPOSIT_PERCENT = "40";
     expect(buildSystemPrompt()).toMatch(/Deposit 40% good 29 days tax yes/);
   });
+  it("asks for the materials wait only for stores that book installs", () => {
+    expect(buildSystemPrompt()).not.toMatch(/lead_weeks/);
+    const p = buildSystemPrompt({ depositPercent: 50, validDays: 30, taxable: true, bookInstalls: true });
+    expect(p).toMatch(/How long until the materials arrive\?/);
+    expect(p).toMatch(/In stock, 1 week/);
+    expect(p).toMatch(/lead_weeks/);
+  });
   it("parses ask_owner input", () => {
     expect(parseAskOwner({ question: "When?", options: ["a", "b", "c", "d", "e"], date_picker: true })).toEqual({ question: "When?", options: ["a", "b", "c", "d"], datePicker: true });
   });

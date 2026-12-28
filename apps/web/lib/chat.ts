@@ -6,7 +6,7 @@ import { ASK_OWNER_TOOL, SUBMIT_ESTIMATE_TOOL, handleSubmitEstimate, parseAskOwn
 import type { Estimate, PricingResult, PaymentProgram } from "@ce/core";
 
 /** The store's own terms (from its row in merchants). Defaults come from env for tests and old setups. */
-export interface StoreTerms { depositPercent: number; validDays: number; taxable: boolean; taxRate: number; paymentProgram: PaymentProgram; suppliers?: { name: string; leadDays: number }[] }
+export interface StoreTerms { bookInstalls?: boolean; depositPercent: number; validDays: number; taxable: boolean; taxRate: number; paymentProgram: PaymentProgram; suppliers?: { name: string; leadDays: number }[] }
 
 function todayNY(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -15,7 +15,7 @@ function weekdayNY(): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long" }).format(new Date());
 }
 
-export function buildSystemPrompt(t: Pick<StoreTerms, "depositPercent" | "validDays" | "taxable" | "suppliers"> = env.terms()): string {
+export function buildSystemPrompt(t: Pick<StoreTerms, "depositPercent" | "validDays" | "taxable" | "suppliers" | "bookInstalls"> = env.terms()): string {
   const prompt = SYSTEM_PROMPT
     .replaceAll("{{DEPOSIT}}", String(t.depositPercent))
     .replaceAll("{{VALID_DAYS}}", String(t.validDays))
@@ -25,7 +25,14 @@ export function buildSystemPrompt(t: Pick<StoreTerms, "depositPercent" | "validD
       `If the job uses ordered materials and the owner hasn't said where from, ask which supplier with ask_owner (the supplier names as options, plus "No special order"). ` +
       `Put the exact name in "supplier". The install date is planned from the supplier's wait, so don't invent one.`
     : "";
-  return `${prompt}${sup}\n\nToday is ${weekdayNY()}, ${todayNY()} (America/New_York). Use this to resolve dates like "Saturday" or "30 days".`;
+  const lead = t.bookInstalls
+    ? `\n\nThis business books the install after the deposit is paid, and the install can't start until the materials are in. ` +
+      `If the job uses custom or ordered materials and the owner hasn't said how long they take, ask ONCE with ask_owner: "How long until the materials arrive?" ` +
+      `with options ["In stock, 1 week", "2 weeks", "3 weeks, custom", "4 weeks"]. Put the number in "lead_weeks" (1, 2, 3 or 4, or what the owner types). ` +
+      `Never suggest or guess a timeline yourself, and don't ask again once they've answered. If they give a timeline you don't need to ask which supplier. ` +
+      `If nothing is ordered, leave lead_weeks out.`
+    : "";
+  return `${prompt}${sup}${lead}\n\nToday is ${weekdayNY()}, ${todayNY()} (America/New_York). Use this to resolve dates like "Saturday" or "30 days".`;
 }
 
 /** Remove markdown the model may still produce, so the chat reads as plain text. */

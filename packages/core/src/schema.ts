@@ -27,6 +27,7 @@ export const EstimateSchema = z
     note: z.string().max(200),
     photo_ids: z.array(z.string()).max(3).optional(),
     supplier: z.string().max(60).optional(), // who the materials are ordered from (stores that book installs)
+    lead_weeks: z.number().int().min(1).max(12).optional(), // owner-chosen wait for materials (stores that book installs); beats the supplier/store default
   })
   .superRefine((e, ctx) => {
     const needPhone = e.delivery === "sms" || e.delivery === "both";
