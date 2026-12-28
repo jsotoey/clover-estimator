@@ -1,8 +1,9 @@
 # Phone receptionist (Retell) for Leal Glass & Mirror
 
 Callers talk to an AI receptionist (Retell). It checks our open times and books the free measure through
-two endpoints in our app. The visit lands in the same list as the booking page, the bot puts it on the
-Clover calendar, and Clover emails the customer.
+two endpoints in our app. The visit lands in the same list as the booking page, it goes on the store's Google
+booking calendar (made automatically when booking is turned on), and the app emails the customer.
+A store with no Google calendar connected keeps visits in the app only; the Setup screen flags it.
 
 ## One-time setup
 

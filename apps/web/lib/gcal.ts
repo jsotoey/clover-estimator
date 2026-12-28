@@ -210,3 +210,22 @@ export async function updateVisitEventDetails(calendarId: string, eventId: strin
     throw new Error(`Google Calendar ${r.status}: ${j.error?.message ?? "error"}`);
   }
 }
+
+/** Read-only check: can our Google account see this calendar? (null = Google isn't set up here). */
+export async function calendarReachable(calendarId: string): Promise<boolean | null> {
+  const k = key();
+  if (!k) return null;
+  try {
+    const now = new Date();
+    const r = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+      method: "POST",
+      headers: { authorization: `Bearer ${await accessToken(k)}`, "content-type": "application/json" },
+      body: JSON.stringify({ timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 864e5).toISOString(), items: [{ id: calendarId }] }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!r.ok) return false;
+    const j = (await r.json().catch(() => ({}))) as { calendars?: Record<string, { errors?: unknown[] }> };
+    const c = j.calendars?.[calendarId];
+    return !!c && !c.errors?.length;
+  } catch { return false; }
+}

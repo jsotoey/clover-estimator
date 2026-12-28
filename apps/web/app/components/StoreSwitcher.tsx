@@ -43,6 +43,7 @@ export default function StoreSwitcher({ name, admin }: { name: string; admin: bo
               ))}
             </div>
             <a href="/stores" className="mt-3 flex h-[52px] items-center justify-center rounded-[14px] border border-edge text-[15px] font-semibold">Manage stores</a>
+            <a href="/setup" className="mt-2 flex h-[52px] items-center justify-center rounded-[14px] border border-edge text-[15px] font-semibold">Setup progress</a>
           </div>
         </div>
       )}

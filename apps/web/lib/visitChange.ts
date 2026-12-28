@@ -62,7 +62,7 @@ export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origi
       await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
     }
   } else if (v.status === "booked" && !s.googleCalendarId) {
-    calendarNote = "Moved in the app. Move it on the Clover calendar too.";
+    calendarNote = "Moved in the app. No Google calendar is connected for this store, so nothing was moved on a calendar. If you also keep it on the Clover calendar, move it there too.";
     await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
   }
 
@@ -88,7 +88,7 @@ export async function cancelVisit(v: VisitRow, o: { by: By; origin: string | nul
   if (onGoogle(v, s)) {
     try { await deleteVisitEvent(s.googleCalendarId!, v.gcal_event_id!); }
     catch (e) { calendarNote = `Cancelled in the app, but the Google Calendar entry is still there: ${e instanceof Error ? e.message : String(e)}. Delete it there too.`; await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {}); }
-  } else if (v.status === "booked" && !s.googleCalendarId) calendarNote = "Cancelled in the app. Remove it from the Clover calendar too.";
+  } else if (v.status === "booked" && !s.googleCalendarId) calendarNote = "Cancelled in the app. No Google calendar is connected for this store, so nothing was removed from a calendar. If it is on the Clover calendar, remove it there too.";
   const iso = new Date(v.starts_at).toISOString();
   const from = senderFor(v.name, s.mailFrom);
   const mail = await sendEmail(customerCancelled({
@@ -131,7 +131,7 @@ export async function editVisit(v: VisitRow, f: VisitFields, o: { notify: boolea
       await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
     }
   } else if (v.status === "booked" && !s.googleCalendarId) {
-    calendarNote = "Saved in the app. Update the Clover calendar entry too.";
+    calendarNote = "Saved in the app. No Google calendar is connected for this store, so no calendar entry changed. If it is on the Clover calendar, update it there too.";
   }
   let emailed = false;
   if (o.notify) {

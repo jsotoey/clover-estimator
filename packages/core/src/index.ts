@@ -11,3 +11,5 @@ export * from "./calls";
 export * from "./callReview";
 export * from "./returning";
 export * from "./reviews";
+export * from "./calendarAuto";
+export * from "./setupSteps";

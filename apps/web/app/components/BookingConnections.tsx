@@ -2,20 +2,20 @@
 import { useEffect, useState } from "react";
 import { SectionLabel, btnPrimary, btnSecondary } from "./ui";
 
-type Conn = { notifyEmail: string | null; mailFrom: string | null; googleCalendarId: string | null; calendarShares: { email: string; role: "reader" | "writer" }[]; busyCalendars: string[] };
+type Conn = { enabled: boolean; notifyEmail: string | null; mailFrom: string | null; googleCalendarId: string | null; calendarShares: { email: string; role: "reader" | "writer" }[]; busyCalendars: string[] };
 const field = "h-11 w-full rounded-xl border border-edge bg-white px-3 text-[15px]";
 const area = "w-full rounded-xl border border-edge bg-white p-3 text-[15px]";
 
 /** Admin: where one store's emails go, who they come from, and which Google calendar its visits live on. Keys stay in Railway. */
 export default function BookingConnections({ id }: { id: number }) {
   const [c, setC] = useState<Conn | null>(null);
-  const [f, setF] = useState({ notifyEmail: "", mailFrom: "", shares: "", busy: "" });
+  const [f, setF] = useState({ enabled: false, notifyEmail: "", mailFrom: "", shares: "", busy: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   function fill(j: Conn) {
     setC(j);
-    setF({ notifyEmail: j.notifyEmail ?? "", mailFrom: j.mailFrom ?? "", shares: j.calendarShares.map((s) => `${s.email}, ${s.role}`).join("\n"), busy: j.busyCalendars.join("\n") });
+    setF({ enabled: j.enabled === true, notifyEmail: j.notifyEmail ?? "", mailFrom: j.mailFrom ?? "", shares: j.calendarShares.map((s) => `${s.email}, ${s.role}`).join("\n"), busy: j.busyCalendars.join("\n") });
   }
   useEffect(() => {
     fetch(`/api/stores/booking-settings?id=${id}`, { cache: "no-store" }).then((r) => r.json()).then(fill).catch(() => {});
@@ -38,13 +38,15 @@ export default function BookingConnections({ id }: { id: number }) {
     setBusy(true); setMsg(null);
     const r = await fetch("/api/stores/booking-settings", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, booking: { notifyEmail: f.notifyEmail.trim(), mailFrom: f.mailFrom.trim(), calendarShares: shares, busyCalendars: f.busy.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) } }),
+      body: JSON.stringify({ id, booking: { enabled: f.enabled, notifyEmail: f.notifyEmail.trim(), mailFrom: f.mailFrom.trim(), calendarShares: shares, busyCalendars: f.busy.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) } }),
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: j.error ?? "Couldn't save" });
     fill({ ...j.booking });
-    setMsg({ ok: true, text: "Saved. Tap the calendar button to apply new sharing." });
+    if (j.calendarNote) setMsg({ ok: false, text: j.calendarNote });
+    else if (j.calendar) setMsg({ ok: true, text: `Saved. The booking calendar was ${j.calendar.created ? "created" : "checked"} and shared with ${j.calendar.shared?.length ?? 0} ${j.calendar.shared?.length === 1 ? "person" : "people"}.` });
+    else setMsg({ ok: true, text: "Saved. Tap the calendar button to apply new sharing." });
   }
 
   async function setupCalendar() {
@@ -60,6 +62,12 @@ export default function BookingConnections({ id }: { id: number }) {
   return (
     <div className="flex flex-col gap-3 border-t border-edge pt-3">
       <SectionLabel>Email and calendar</SectionLabel>
+      <label className="flex items-start gap-3 text-sm font-semibold">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
+        <span className="flex flex-col gap-0.5">Booking page is on
+          <span className="text-xs font-normal text-muted">Customers can book a free measure. Turning it on also creates the booking calendar if the store has none, shared view-only with the email below.</span>
+        </span>
+      </label>
       <label className="flex flex-col gap-1 text-sm font-semibold">Send new-booking emails to
         <input className={field} inputMode="email" value={f.notifyEmail} onChange={(e) => setF({ ...f, notifyEmail: e.target.value })} placeholder="shop@example.com" />
         <span className="text-xs font-normal text-muted">Also the reply-to on what customers receive. Empty means the shop gets no email.</span>

@@ -303,6 +303,11 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         {showMsg && <MessageSettings onSaved={(sig) => setSignature(sig)} />}
 
         {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
+        {visits && calendar === "clover" && (
+          <p role="note" className="rounded-xl bg-warn-soft px-3.5 py-3 text-[13px] leading-snug text-ink">
+            No Google calendar is connected for this store, so visits are not on a Google calendar. An admin can turn on Booking in Stores, Settings, which creates one.
+          </p>
+        )}
         {!visits && <p className="text-sm text-muted">Loading…</p>}
         {visits && view === "list" && (
           <>

@@ -6,7 +6,7 @@
 ## What is shared and what is per store
 | Piece | Where it lives | How it reaches Leal |
 |---|---|---|
-| App code (booking page, staff app, Calls, Command Center) | this repo, branch `claude/milestones-1-2` | Railway deploys from the branch. One app serves every store, so a push reaches Leal's app too. Per-store switches decide what Leal's customers see. |
+| App code (booking page, staff app, Calls, Command Center) | this repo, the branch Railway's web service is set to (check Railway, it may not be `claude/milestones-1-2`) | Railway deploys from that branch. One app serves every store, so a push reaches Leal's app too. Per-store switches decide what Leal's customers see. |
 | Per-store switches | database (`merchants.phone_assistant`, `settings.returningLookup`, booking on/off) | All default OFF. Turned on per store by Jon. |
 | Phone assistant prompt | `prompts/retell/receptionist.prompt.txt` | Same text, applied to Leal's agent after the sandbox passes |
 | Clover items, tax, tips, receipts | Clover dashboard | `Leal-Glass-and-Mirror-clover-items-import.xlsx` is the template for any new shop |
