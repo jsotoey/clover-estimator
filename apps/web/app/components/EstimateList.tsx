@@ -23,8 +23,8 @@ export function describe(r: RecentItem): { tone: Tone; tag: string; sub: string;
 const TILE: Record<Exclude<Bucket, "other">, { bg: string; fg: string; ring: string; icon: React.ReactNode }> = {
   fix: { bg: "bg-bad-soft", fg: "text-bad", ring: "ring-[#D9453A]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 17h.01" /></> },
   draft: { bg: "bg-[#FDF0D5]", fg: "text-[#9A6A08]", ring: "ring-[#F2B33D]", icon: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /> },
-  yes: { bg: "bg-[#EAF0FD]", fg: "text-[#3B6FE0]", ring: "ring-[#3B6FE0]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-  deposit: { bg: "bg-[#EAF0FD]", fg: "text-[#3B6FE0]", ring: "ring-[#3B6FE0]", icon: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18" /></> },
+  yes: { bg: "bg-[#ECEAFB]", fg: "text-[#4B3FD9]", ring: "ring-[#4B3FD9]", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+  deposit: { bg: "bg-[#ECEAFB]", fg: "text-[#4B3FD9]", ring: "ring-[#4B3FD9]", icon: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18" /></> },
   install: { bg: "bg-brand-soft", fg: "text-brand", ring: "ring-brand", icon: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></> },
   done: { bg: "bg-brand-soft", fg: "text-brand", ring: "ring-brand", icon: <path d="M5 12l5 5 9-10" /> },
 };
@@ -82,7 +82,7 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
           const n = count(t.key);
           return (
             <button key={t.key} role="tab" aria-selected={on} onClick={() => { setPick(t.key); setQ(""); }}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-[13px] font-semibold transition active:scale-[.97] ${on ? "bg-brand-soft text-brand-dark ring-1 ring-brand/30" : "bg-white text-ink shadow-[0_1px_2px_rgba(20,24,27,.06)]"} ${t.key === "fix" && !on ? "text-bad" : ""}`}>
+              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-[13px] font-semibold transition active:scale-[.97] ${on ? "bg-brand-soft text-brand-dark ring-1 ring-brand/30" : "bg-white text-ink shadow-[0_1px_2px_rgba(17,17,24,.06)]"} ${t.key === "fix" && !on ? "text-bad" : ""}`}>
               {label[t.key] ?? t.label}
               <span className={`text-[13px] font-medium tabular-nums ${on ? "text-brand-dark" : "text-muted"}`}>{items === null ? "–" : n}</span>
             </button>
@@ -94,7 +94,7 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <label htmlFor="q" className="sr-only">Search estimates</label>
         <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number"
-          className="h-12 w-full rounded-2xl bg-white pl-10 pr-3.5 text-[15px] shadow-[0_1px_2px_rgba(20,24,27,.06)] outline-none focus:ring-2 focus:ring-brand" />
+          className="h-12 w-full rounded-2xl bg-white pl-10 pr-3.5 text-[15px] shadow-[0_1px_2px_rgba(17,17,24,.06)] outline-none focus:ring-2 focus:ring-brand" />
       </div>
 
       {items === null && <p className="py-8 text-center text-sm text-muted">Loading…</p>}
@@ -112,7 +112,7 @@ export default function EstimateList({ items, onOpen }: { items: RecentItem[] | 
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-[15px] font-semibold">{r.customer ?? "No customer yet"}</span>
-                  {isTest(r.customer) && <span className="shrink-0 rounded-full bg-[#EEF0F3] px-1.5 text-[10px] font-bold text-muted">TEST</span>}
+                  {isTest(r.customer) && <span className="shrink-0 rounded-full bg-[#EFEEEA] px-1.5 text-[10px] font-bold text-muted">TEST</span>}
                 </span>
                 <span className={`truncate text-[13px] ${b === "fix" ? "text-bad" : "text-muted"}`}>{d.sub}</span>
                 {b !== "done" && b !== "draft" && b !== "fix" && (

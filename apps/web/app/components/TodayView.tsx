@@ -120,7 +120,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
     return (
       <button onClick={() => setPanel(on ? "none" : key)} aria-expanded={on}
         className={`${card} flex flex-col items-start gap-1.5 p-3.5 text-left transition active:scale-[.98] ${on ? (tone === "bad" ? "ring-2 ring-[#F2B8B2]" : "ring-2 ring-[#B9CBF5]") : ""}`}>
-        <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${tone === "bad" ? (n ? "bg-[#FDECEA] text-[#D9453A]" : "bg-brand-soft text-brand") : "bg-[#EAF0FD] text-[#3B6FE0]"}`}>
+        <span aria-hidden="true" className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${tone === "bad" ? (n ? "bg-[#FDECEA] text-[#D9453A]" : "bg-brand-soft text-brand") : "bg-[#ECEAFB] text-[#4B3FD9]"}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">{tone === "bad" && !n ? <path d="M5 12l5 5 9-10" /> : icon}</svg>
         </span>
         <span className="font-display text-[26px] font-bold leading-none tabular-nums">{loading ? "–" : n}</span>
@@ -154,7 +154,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
         )}
 
         {callInfo && callInfo.todo > 0 && (
-          <a href="/calls" className={`flex items-center gap-3 rounded-[20px] px-4 py-3 ${callInfo.todo ? "bg-warn-soft text-warn shadow-[0_1px_3px_rgba(154,74,8,.15)]" : "bg-white text-ink shadow-[0_1px_3px_rgba(20,24,27,.08)]"}`}>
+          <a href="/calls" className={`flex items-center gap-3 rounded-[20px] px-4 py-3 ${callInfo.todo ? "bg-warn-soft text-warn shadow-[0_1px_3px_rgba(154,74,8,.15)]" : "bg-white text-ink shadow-[0_1px_3px_rgba(17,17,24,.08)]"}`}>
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" /></svg>
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{callInfo.todo ? `${callInfo.todo} call${callInfo.todo > 1 ? "s" : ""} to return` : "Calls: nobody waiting"}</span>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 6l6 6-6 6" /></svg>
@@ -164,7 +164,7 @@ export default function TodayView({ businessName, admin }: { businessName: strin
         <div className="grid grid-cols-2 gap-2.5">
           {/* Next up: green = what's next */}
           {next ? (
-            <div className="col-span-2 flex flex-col gap-2.5 rounded-[26px] bg-gradient-to-br from-[#DDF5EA] to-[#EAF0FD] p-4 text-ink shadow-[0_1px_2px_rgba(20,24,27,.05),0_8px_24px_rgba(14,138,95,.12)]">
+            <div className="col-span-2 flex flex-col gap-2.5 rounded-[26px] bg-gradient-to-br from-[#DDF5EA] to-[#ECEAFB] p-4 text-ink shadow-[0_1px_2px_rgba(17,17,24,.05),0_8px_24px_rgba(14,138,95,.12)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-brand-dark">Next up · {dayLabel(next.day, today)} {next.time}</span>
                 <span className="rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-bold text-brand-dark">{next.kind === "install" ? "Install" : "Visit"}</span>

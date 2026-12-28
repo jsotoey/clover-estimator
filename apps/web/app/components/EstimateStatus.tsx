@@ -38,7 +38,7 @@ export function StatusSummary({ data }: { data: StatusData }) {
       {showProgress && <Progress steps={st.steps} done={st.done} dark labels tone={st.tone === "bad" ? "bad" : "good"} />}
       {st.next && (
         <div className="flex items-center gap-2.5 rounded-2xl bg-white/10 px-3.5 py-3">
-          <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${st.tone === "bad" ? "bg-[#FF8A7A]" : st.group === "paid" ? "bg-[#7FD1A3]" : "bg-[#F4BE2C]"}`} />
+          <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${st.tone === "bad" ? "bg-[#FF8A7A]" : st.group === "paid" ? "bg-[#7FE0A8]" : "bg-[#F4BE2C]"}`} />
           <p className="text-[14px] font-semibold"><span className="text-white/60">{st.group === "paid" ? "Done: " : "Next: "}</span>{st.next}</p>
         </div>
       )}

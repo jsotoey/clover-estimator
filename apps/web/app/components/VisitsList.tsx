@@ -20,8 +20,8 @@ const STATUS: Record<string, [Tone, string]> = {
   test_run: ["warn", "Not added (test)"], failed: ["bad", "Not in Clover"], cancelled: ["plain", "Cancelled"],
 };
 const INSTALL: Record<string, [string, string]> = {
-  tentative: ["Penciled in", "bg-[#EAF0FD] text-[#3B6FE0]"], to_confirm: ["Planned", "bg-[#EAF0FD] text-[#3B6FE0]"],
-  confirmed: ["Confirmed", "bg-[#EAF0FD] text-[#3B6FE0]"], done: ["Done", "bg-[#EEF0F3] text-muted"],
+  tentative: ["Penciled in", "bg-[#ECEAFB] text-[#4B3FD9]"], to_confirm: ["Planned", "bg-[#ECEAFB] text-[#4B3FD9]"],
+  confirmed: ["Confirmed", "bg-[#ECEAFB] text-[#4B3FD9]"], done: ["Done", "bg-[#EFEEEA] text-muted"],
   failed: ["Not in Clover", "bg-bad-soft text-bad"], to_reschedule: ["Moving", "bg-warn-soft text-warn"],
 };
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("en-US", { timeZone: TZ, ...o });
@@ -162,14 +162,14 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     const isOpen = open === v.id;
     return (
       <li key={v.id} className={`${card} relative overflow-hidden p-4 pl-5 ${v.status === "cancelled" ? "opacity-60" : ""}`}>
-        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#3B6FE0]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
+        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : st.tone === "info" ? "bg-[#4B3FD9]" : st.past || tone === "plain" ? "bg-[#C9C5BA]" : "bg-brand"}`} />
         <a className="flex w-full items-start justify-between gap-3 text-left" href={`/visits/${v.id}`}>
           <div className="min-w-0">
             <p className="font-display text-lg font-bold leading-tight">{timeOnly ? `${clock(v.starts_at)} – ${clock(new Date(Date.parse(v.starts_at) + v.minutes * 60_000).toISOString())}` : when(v.starts_at)}</p>
             <p className="truncate font-semibold">{v.first_name} {v.last_name} · {v.project_type}</p>
             <p className="truncate text-sm text-muted">{v.street}, {v.city}</p>
           </div>
-          {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#EAF0FD] px-2 py-[3px] text-[11px] font-bold text-[#3B6FE0]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
+          {st.tone === "info" ? <span className="inline-flex shrink-0 items-center rounded-full bg-[#ECEAFB] px-2 py-[3px] text-[11px] font-bold text-[#4B3FD9]">{tag}</span> : <Tag tone={tone}>{tag}</Tag>}
         </a>
       </li>
     );
@@ -178,7 +178,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
   const installRow = (i: Install) => (
     <li key={i.id}>
       <a href={`/estimates?id=${i.estimate_id}`} className={`${card} relative flex items-start justify-between gap-3 overflow-hidden p-4 pl-5`}>
-        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${i.status === "failed" ? "bg-bad" : "bg-[#3B6FE0]"}`} />
+        <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${i.status === "failed" ? "bg-bad" : "bg-[#4B3FD9]"}`} />
         <div className="min-w-0">
           <p className="font-display text-lg font-bold leading-tight">{i.time ?? "Install"}</p>
           <p className="truncate font-semibold">{i.customer ?? "Customer"} · Install</p>
@@ -240,10 +240,10 @@ export default function VisitsList({ businessName }: { businessName: string }) {
             const inMonth = k.slice(0, 7) === m;
             const sel = k === focus;
             const chips = [
-              ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#D9453A] text-white" : "bg-[#3B6FE0] text-white" })),
+              ...di.map((i) => ({ key: `i${i.id}`, text: "Install", cls: i.status === "failed" ? "bg-[#D9453A] text-white" : "bg-[#4B3FD9] text-white" })),
               ...dv.map((v) => {
                 const t = visitState(v, Date.now(), calendar).tone;
-                const cls = t === "bad" ? "bg-[#D9453A] text-white" : t === "plain" ? "bg-[#E9ECF0] text-muted" : t === "warn" ? "bg-[#FCE9C2] text-[#8A5A00]" : t === "info" ? "bg-[#3B6FE0] text-white" : "bg-brand text-white";
+                const cls = t === "bad" ? "bg-[#D9453A] text-white" : t === "plain" ? "bg-[#E9ECF0] text-muted" : t === "warn" ? "bg-[#FCE9C2] text-[#8A5A00]" : t === "info" ? "bg-[#4B3FD9] text-white" : "bg-brand text-white";
                 return { key: v.id, text: firstName(v), cls };
               }),
             ];
@@ -260,7 +260,7 @@ export default function VisitsList({ businessName }: { businessName: string }) {
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 px-1.5 pb-0.5 pt-2 text-[11px] font-semibold text-muted">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-brand" />Visit</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#3B6FE0]" />Install</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#4B3FD9]" />Install</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#D9453A]" />{calendar === "google" ? "Not on calendar" : "Not on Clover"}</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-[2px] bg-[#DDE1E7]" />Done</span>
         </div>
@@ -278,24 +278,24 @@ export default function VisitsList({ businessName }: { businessName: string }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper">
       <TopBar title={view === "calendar" ? label(focus, { month: "long" }) : "Calendar"} business={businessName}
         right={<span className="flex shrink-0 gap-1.5">
-          <button onClick={() => { setFocus(today); setOpen(null); setView("calendar"); }} className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold shadow-[0_1px_2px_rgba(20,24,27,.08)]">Today</button>
-          <button onClick={() => setShowMsg(!showMsg)} aria-label="Customer message settings" aria-pressed={showMsg} className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-[0_1px_2px_rgba(20,24,27,.08)] ${showMsg ? "bg-brand-soft text-brand" : "bg-white text-muted"}`}>
+          <button onClick={() => { setFocus(today); setOpen(null); setView("calendar"); }} className="rounded-xl bg-white px-2.5 py-2 text-[12px] font-bold shadow-[0_1px_2px_rgba(17,17,24,.08)]">Today</button>
+          <button onClick={() => setShowMsg(!showMsg)} aria-label="Customer message settings" aria-pressed={showMsg} className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-[0_1px_2px_rgba(17,17,24,.08)] ${showMsg ? "bg-brand-soft text-brand" : "bg-white text-muted"}`}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </button>
         </span>} />
       <main className="flex flex-1 flex-col gap-3 px-3 pb-6 pt-1">
         <div className="flex items-center gap-2">
           {view === "calendar" && <>
-            <button onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Previous month">
+            <button onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(17,17,24,.08)]" aria-label="Previous month">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg></button>
             <span className="min-w-[44px] text-center text-[13px] font-semibold text-muted">{title.split(" ")[1]}</span>
-            <button onClick={() => step(1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(20,24,27,.08)]" aria-label="Next month">
+            <button onClick={() => step(1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(17,17,24,.08)]" aria-label="Next month">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg></button>
           </>}
-          <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-[#EEF0F3] p-1 text-[12px] font-semibold" role="tablist">
+          <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-[#EFEEEA] p-1 text-[12px] font-semibold" role="tablist">
             {(["calendar", "list"] as View[]).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                className={`h-7 rounded-lg px-3 transition ${view === v ? "bg-white shadow-[0_1px_3px_rgba(20,24,27,.12)]" : "text-muted"}`}>{v === "calendar" ? "Month" : "List"}</button>
+                className={`h-7 rounded-lg px-3 transition ${view === v ? "bg-white shadow-[0_1px_3px_rgba(17,17,24,.12)]" : "text-muted"}`}>{v === "calendar" ? "Month" : "List"}</button>
             ))}
           </div>
         </div>
@@ -368,7 +368,7 @@ export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; 
   const note = done ? `Hi ${visit.first_name.replace(/^TEST\s+/i, "")}, this is ${store}. Your free measure and estimate is now ${done.when}. Reply here if that time doesn't work.${signature ? `\n\n${signature}` : " Thank you!"}` : "";
   const digits = visit.phone.replace(/\D/g, "");
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-[#F1F3F6] p-3">
+    <div className="flex flex-col gap-3 rounded-2xl bg-[#F1F0EC] p-3">
       <p className="font-semibold">Move to…</p>
       {!days && <p className="text-muted">Loading open times…</p>}
       {days && !other && (
@@ -407,7 +407,7 @@ export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; 
       {pick && (
         <Sheet onClose={() => setPick(null)}>
           <p className="font-display text-[22px] font-bold leading-tight">Move {name}?</p>
-          <div className="flex flex-col gap-2 rounded-2xl bg-[#F1F3F6] p-4 text-[15px]">
+          <div className="flex flex-col gap-2 rounded-2xl bg-[#F1F0EC] p-4 text-[15px]">
             <p className="text-muted line-through">{whenText(visit.starts_at)}</p>
             <p className="font-semibold">→ {pick.when}</p>
           </div>

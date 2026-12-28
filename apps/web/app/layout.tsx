@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const s = await getSession().catch(() => null);
   return storeAppMetadata(s?.merchant.name);
 }
-export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#F6F5F1" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#F5F4F0" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

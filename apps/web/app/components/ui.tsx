@@ -5,7 +5,7 @@ import ResumeBar from "./ResumeBar";
 /** Shared look for every screen (from the approved Nov 21 mockups). */
 
 export const btnPrimary =
-  "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-base font-semibold text-white shadow-[0_6px_16px_rgba(31,107,69,.22)] transition active:scale-[.98] disabled:opacity-50 disabled:shadow-none";
+  "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-base font-semibold text-white shadow-[0_6px_16px_rgba(75,63,217,.22)] transition active:scale-[.98] disabled:opacity-50 disabled:shadow-none";
 export const btnSecondary =
   "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-edge bg-white px-4 text-base font-semibold text-ink transition active:scale-[.98] disabled:opacity-50";
 export const btnDanger =
@@ -14,16 +14,16 @@ export const btnDanger =
 export const btnPill =
   "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-edge bg-white px-4 text-[14px] font-semibold text-ink transition active:scale-[.97] disabled:opacity-50";
 export const btnPillBrand =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(31,107,69,.25)] transition active:scale-[.97] disabled:opacity-50";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(75,63,217,.25)] transition active:scale-[.97] disabled:opacity-50";
 /** White card: soft shadow instead of a hard border. */
-export const card = "rounded-[24px] bg-white shadow-[0_1px_2px_rgba(20,24,27,.05),0_8px_24px_rgba(20,24,27,.05)]";
+export const card = "rounded-[24px] bg-white shadow-[0_1px_2px_rgba(17,17,24,.05),0_8px_24px_rgba(17,17,24,.05)]";
 /** Dark hero card for "what's next". */
-export const heroCard = "rounded-[22px] bg-[#12171C] text-white shadow-[0_10px_30px_rgba(20,24,27,.18)]";
+export const heroCard = "rounded-[22px] bg-[#111118] text-white shadow-[0_10px_30px_rgba(17,17,24,.18)]";
 
 /** Segmented progress bar: Sent → Accepted → Deposit → Install → Paid. */
 export function Progress({ steps, done, dark, tone = "good", labels }: { steps: string[]; done: number; dark?: boolean; tone?: Tone; labels?: boolean }) {
-  const on = tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : dark ? "bg-[#7FD1A3]" : "bg-brand";
-  const off = dark ? "bg-white/15" : "bg-[#E6E9EE]";
+  const on = tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-[#D98A2B]" : dark ? "bg-[#7FE0A8]" : "bg-brand";
+  const off = dark ? "bg-white/15" : "bg-[#E4E2DC]";
   return (
     <div className="flex flex-col gap-1.5" role="img" aria-label={`${done} of ${steps.length} steps done${done < steps.length ? `, next: ${steps[done]}` : ""}`}>
       <div className="flex gap-1">
@@ -42,7 +42,7 @@ export function Progress({ steps, done, dark, tone = "good", labels }: { steps: 
 
 /** Round initials badge for a customer. */
 export function Avatar({ text, tone = "plain" }: { text: string; tone?: Tone }) {
-  const cls = { good: "bg-brand-soft text-brand-dark", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad", plain: "bg-[#EEF0F3] text-ink" }[tone];
+  const cls = { good: "bg-brand-soft text-brand-dark", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad", plain: "bg-[#EFEEEA] text-ink" }[tone];
   return <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-bold ${cls}`}>{text}</span>;
 }
 
@@ -55,7 +55,7 @@ const toneCls: Record<Tone, string> = {
   good: "bg-brand-soft text-brand-dark",
   warn: "bg-warn-soft text-warn",
   bad: "bg-bad-soft text-bad",
-  plain: "bg-[#EEF0F3] text-muted",
+  plain: "bg-[#EFEEEA] text-muted",
 };
 export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-[3px] text-[11px] font-bold ${toneCls[tone]}`}>{children}</span>;
@@ -106,11 +106,11 @@ export function BottomNav({ active, onNew, onList, store, exceptId }: {
   return (
     <div className="sticky bottom-0 z-20 bg-gradient-to-t from-paper from-70% to-paper/0 pt-3">
     {store && <ResumeBar store={store} exceptId={exceptId} />}
-    <nav aria-label="Main" className="mx-3 mb-[max(26px,env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] bg-white px-1 py-1.5 shadow-[0_4px_20px_rgba(20,24,27,.12)]">
+    <nav aria-label="Main" className="mx-3 mb-[max(26px,env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] bg-white px-1 py-1.5 shadow-[0_4px_20px_rgba(17,17,24,.12)]">
       {items.map((it) => {
         const isOn = it.key === active;
         if (it.key === "new") {
-          const cls = `mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-white shadow-[0_6px_16px_rgba(31,107,69,.32)] transition active:scale-95 ${isOn ? "bg-brand-dark" : "bg-brand"}`;
+          const cls = `mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-white shadow-[0_6px_16px_rgba(75,63,217,.32)] transition active:scale-95 ${isOn ? "bg-brand-dark" : "bg-brand"}`;
           const inner = <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>;
           return it.on
             ? <button key={it.key} onClick={it.on} aria-label="New estimate" className={cls} aria-current={isOn ? "page" : undefined}>{inner}</button>
@@ -161,13 +161,13 @@ export function FixroMark({ variant = "dark", size = "lg" }: { variant?: "dark" 
   return (
     <span className={`inline-flex flex-col ${big ? "gap-1.5" : "gap-0.5"}`} aria-label="Fixro. Estimate smarter.">
       <span className="flex items-center gap-2">
-        <span aria-hidden="true" className={`flex items-center justify-center rounded-[6px] bg-[#F4BE2C] ${big ? "h-7 w-7" : "h-4 w-4 rounded-[4px]"}`}>
-          <svg width={big ? 16 : 10} height={big ? 16 : 10} viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <span aria-hidden="true" className={`flex items-center justify-center rounded-[6px] bg-brand ${big ? "h-7 w-7" : "h-4 w-4 rounded-[4px]"}`}>
+          <svg width={big ? 16 : 10} height={big ? 16 : 10} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </span>
         <span className={`font-display font-bold tracking-[0.06em] ${big ? "text-4xl" : "text-sm"} ${variant === "dark" ? "text-white" : "text-ink"}`}>FIXRO</span>
       </span>
       {big && (
-        <span className={`pl-9 text-[11px] font-semibold tracking-[0.32em] ${variant === "dark" ? "text-[#F4BE2C]" : "text-[#8A6A0E]"}`}>ESTIMATE SMARTER.</span>
+        <span className={`pl-9 text-[11px] font-semibold tracking-[0.32em] ${variant === "dark" ? "text-[#B9B2FF]" : "text-brand"}`}>ESTIMATE SMARTER.</span>
       )}
     </span>
   );

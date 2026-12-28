@@ -18,7 +18,7 @@ const ICON = {
 function Action({ icon, label, href, onClick }: { icon: keyof typeof ICON; label: string; href?: string; onClick?: () => void }) {
   const inner = (
     <>
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand shadow-[0_1px_2px_rgba(20,24,27,.08)]">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand shadow-[0_1px_2px_rgba(17,17,24,.08)]">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[icon]}</svg>
       </span>
       <span className="text-[12px] font-semibold text-ink">{label}</span>

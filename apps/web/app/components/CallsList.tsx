@@ -78,7 +78,7 @@ function Dashboard({ calls }: { calls: CallRow[] }) {
       </div>
       <div className={`${card} p-4`}>
         <p className="mb-2 text-[13px] font-semibold">What the calls turned into</p>
-        <div className="flex h-3 overflow-hidden rounded-full bg-[#EEF0F3]" role="img" aria-label="Mix of calls">
+        <div className="flex h-3 overflow-hidden rounded-full bg-[#EFEEEA]" role="img" aria-label="Mix of calls">
           {counts.filter((m) => m.n).map((m) => <div key={m.key} className={m.color} style={{ width: `${(m.n / total) * 100}%` }} />)}
         </div>
         <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
@@ -169,14 +169,14 @@ export default function CallsList({ businessName }: { businessName: string }) {
   };
 
   const refreshBtn = (
-    <button onClick={() => void refresh()} disabled={busy} aria-label="Refresh" className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-[0_1px_3px_rgba(20,24,27,.1)] active:scale-95 disabled:opacity-60">
+    <button onClick={() => void refresh()} disabled={busy} aria-label="Refresh" className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-[0_1px_3px_rgba(17,17,24,.1)] active:scale-95 disabled:opacity-60">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={busy ? "animate-spin" : ""}><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
     </button>
   );
   const seg = (k: "todo" | "all", label: string, n: number) => (
     <button key={k} onClick={() => setTab(k)} aria-pressed={view === k}
       className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition ${view === k ? "bg-brand-soft text-brand-dark" : "text-muted"}`}>
-      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white" : "bg-[#EEF0F3]"}`}>{n}</span>
+      {label}<span className={`rounded-full px-1.5 text-[12px] ${view === k ? "bg-white" : "bg-[#EFEEEA]"}`}>{n}</span>
     </button>
   );
 
@@ -190,7 +190,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
             <button onClick={() => setStats(!stats)} aria-expanded={stats} className="flex w-full items-center gap-3 p-3.5 text-left">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">{booked} booked · {usage.left} min left</span>
-                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#EEF0F3]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} /></span>
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#EFEEEA]" role="progressbar" aria-valuenow={Math.min(100, usage.pct)} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, usage.pct)}%` }} /></span>
               </span>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-muted transition ${stats ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
             </button>
@@ -207,7 +207,7 @@ export default function CallsList({ businessName }: { businessName: string }) {
         {!calls && !err && <p className="text-sm text-muted">Loading…</p>}
         {calls && (
           <>
-            <div className="flex gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(20,24,27,.08)]" role="group" aria-label="Show">
+            <div className="flex gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(17,17,24,.08)]" role="group" aria-label="Show">
               {seg("todo", "Call back", todo.length)}{seg("all", "All calls", all.length)}
             </div>
             {list.length === 0
