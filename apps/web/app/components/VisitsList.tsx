@@ -323,7 +323,7 @@ const NY = "America/New_York";
 const whenText = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: NY, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** A full-screen sheet over the page, for "are you sure" and "all set". */
-function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+export function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={onClose}>
       <div className="flex w-full max-w-md flex-col gap-4 rounded-[24px] bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>{children}</div>

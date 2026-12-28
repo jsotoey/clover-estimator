@@ -1,7 +1,7 @@
-import { bookingSettings, customerCancelled, customerConfirmation, fitsHours, fullAddress, shopChangeNotice, visitLength, zonedClock, type BookingSettings } from "@ce/core";
+import { bookingSettings, changedFields, customerCancelled, customerConfirmation, fitsHours, visitDetailsUpdated, visitNote, type VisitFields, fullAddress, shopChangeNotice, visitLength, zonedClock, type BookingSettings } from "@ce/core";
 import { db } from "@/lib/db";
 import { busyTimes } from "@/lib/booking";
-import { deleteVisitEvent, googleConfigured, moveVisitEvent } from "@/lib/gcal";
+import { deleteVisitEvent, googleConfigured, moveVisitEvent, updateVisitEventDetails } from "@/lib/gcal";
 import { sendEmail, senderFor } from "@/lib/mail";
 
 /**
@@ -101,4 +101,44 @@ export async function cancelVisit(v: VisitRow, o: { by: By; origin: string | nul
   }
   await db().query(`INSERT INTO events (type, detail) VALUES ('visit_cancelled', $1)`, [JSON.stringify({ booking: v.id, by: o.by, email: mail })]).catch(() => {});
   return { ok: true, label: "", emailed: mail.sent, calendarNote };
+}
+
+/**
+ * The shop fixes a visit's details (name, phone, email, address, project, notes). Updates the booking and the Google
+ * Calendar entry; emails the customer what changed only when `notify` is on (the shop may be calling instead).
+ * The app shows the old and new values in a popup and asks for a confirm before this runs.
+ */
+export async function editVisit(v: VisitRow, f: VisitFields, o: { notify: boolean }): Promise<ChangeResult & { changed?: number }> {
+  if (v.status === "cancelled") return { ok: false, status: 400, error: "That visit was cancelled." };
+  const before: VisitFields = { firstName: v.first_name, lastName: v.last_name, email: v.email, phone: v.phone, street: v.street, unit: v.unit ?? "", city: v.city, zip: v.zip, projectType: v.project_type, details: v.details };
+  const changes = changedFields(before, f);
+  if (!changes.length) return { ok: false, status: 400, error: "Nothing was changed." };
+  await db().query(
+    `UPDATE bookings SET first_name = $2, last_name = $3, email = $4, phone = $5, street = $6, unit = $7, city = $8, zip = $9, project_type = $10, details = $11, updated_at = now() WHERE id = $1`,
+    [v.id, f.firstName, f.lastName, f.email, f.phone, f.street, f.unit || null, f.city, f.zip, f.projectType, f.details]);
+  const s = bookingSettings(v.booking);
+  let calendarNote: string | undefined;
+  if (onGoogle(v, s)) {
+    try {
+      const b = { ...f, start: new Date(v.starts_at).toISOString() };
+      await updateVisitEventDetails(s.googleCalendarId!, v.gcal_event_id!, {
+        title: `Free measure: ${f.firstName} ${f.lastName}`.trim(),
+        description: visitNote(b, 0) + `\nEmail: ${f.email}`,
+        location: `${f.street}${f.unit ? ` ${f.unit}` : ""}, ${f.city} ${f.zip}`,
+      });
+    } catch (e) {
+      calendarNote = `Saved in the app, but the Google Calendar entry didn't update: ${e instanceof Error ? e.message : String(e)}. Fix it there too.`;
+      await db().query(`UPDATE bookings SET error = $2 WHERE id = $1`, [v.id, calendarNote]).catch(() => {});
+    }
+  } else if (v.status === "booked" && !s.googleCalendarId) {
+    calendarNote = "Saved in the app. Update the Clover calendar entry too.";
+  }
+  let emailed = false;
+  if (o.notify) {
+    const when = `${new Date(v.starts_at).toLocaleString("en-US", { timeZone: s.timeZone, weekday: "long", month: "long", day: "numeric" })} at ${zonedClock(new Date(v.starts_at).getTime(), s.timeZone)}`;
+    const mail = await sendEmail(visitDetailsUpdated({ storeName: v.name, firstName: f.firstName, email: f.email, changes: changes.filter((c) => c.key !== "details"), whenLabel: when, phone: s.phone, replyTo: s.notifyEmail }), senderFor(v.name, s.mailFrom));
+    emailed = mail.sent;
+  }
+  await db().query(`INSERT INTO events (type, detail) VALUES ('visit_edited', $1)`, [JSON.stringify({ booking: v.id, fields: changes.map((c) => c.key), emailed })]).catch(() => {});
+  return { ok: true, label: "Saved", emailed, calendarNote, changed: changes.length };
 }

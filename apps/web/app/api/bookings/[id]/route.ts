@@ -1,5 +1,5 @@
-import { bookingSettings, fitsHours, openSlots, visitLength, zonedInstant } from "@ce/core";
-import { cancelVisit, loadVisit, moveVisit } from "@/lib/visitChange";
+import { cleanVisitFields, bookingSettings, fitsHours, openSlots, visitLength, zonedInstant } from "@ce/core";
+import { cancelVisit, editVisit, loadVisit, moveVisit } from "@/lib/visitChange";
 import { publicOrigin } from "@/lib/origin";
 import { db } from "@/lib/db";
 import { busyTimes } from "@/lib/booking";
@@ -35,7 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!s) return unauthorized();
   const { id } = await ctx.params;
   if (!ID.test(id)) return Response.json({ error: "Not found" }, { status: 404 });
-  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string; outcome?: string; force?: boolean; notify?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string; outcome?: string; force?: boolean; notify?: boolean; fields?: unknown };
   const { action } = body;
 
   if (action === "outcome") {
@@ -62,6 +62,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const r = await moveVisit(v, start, { by: "shop", origin: publicOrigin(req), force, notify: body.notify !== false });
     if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
     return Response.json({ ok: true, onClover: v.status === "booked" && !settings.googleCalendarId, label: r.label, emailed: r.emailed, calendarNote: r.calendarNote ?? null });
+  }
+
+  if (action === "edit") {
+    const c = cleanVisitFields(body.fields);
+    if (!c.ok) return Response.json({ error: c.error }, { status: 400 });
+    const v = await loadVisit(id, s.merchant.id);
+    if (!v) return Response.json({ error: "Not found" }, { status: 404 });
+    const r = await editVisit(v, c.f, { notify: body.notify === true });
+    return r.ok ? Response.json({ ok: true, emailed: r.emailed, calendarNote: r.calendarNote ?? null }) : Response.json({ error: r.error }, { status: r.status });
   }
 
   if (action === "cancel") {

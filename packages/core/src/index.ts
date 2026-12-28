@@ -5,6 +5,7 @@ export * from "./installs";
 export * from "./booking";
 export * from "./bookingEmail";
 export * from "./scheduleInvite";
+export * from "./visitEdit";
 export * from "./alerts";
 export * from "./calls";
 export * from "./callReview";

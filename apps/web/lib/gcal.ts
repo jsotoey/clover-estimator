@@ -194,3 +194,19 @@ export async function deleteVisitEvent(calendarId: string, eventId: string): Pro
   });
   if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google Calendar ${r.status}`);
 }
+
+/** Change a visit's title, notes or address on the calendar (the shop fixed the customer's details). */
+export async function updateVisitEventDetails(calendarId: string, eventId: string, o: { title: string; description: string; location: string }): Promise<void> {
+  const k = key();
+  if (!k) throw new Error("Google Calendar is not set up (GOOGLE_SERVICE_ACCOUNT_JSON)");
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${await accessToken(k)}`, "content-type": "application/json" },
+    body: JSON.stringify({ summary: o.title, description: o.description, location: o.location }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: { message?: string } };
+    throw new Error(`Google Calendar ${r.status}: ${j.error?.message ?? "error"}`);
+  }
+}

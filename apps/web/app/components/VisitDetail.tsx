@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { visitState } from "@/lib/visitState";
 import { Reschedule, type Visit } from "./VisitsList";
+import EditVisit from "./EditVisit";
 import { TopBar, BottomNav, SectionLabel, Tag, card, btnPrimary, type Tone } from "./ui";
 
 const TZ = "America/New_York";
@@ -45,6 +46,7 @@ export default function VisitDetail({ id, businessName }: { id: string; business
   const [base, setBase] = useState("");
   const [msg, setMsg] = useState("");
   const [moving, setMoving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
 
@@ -155,12 +157,16 @@ export default function VisitDetail({ id, businessName }: { id: string; business
           )}
         </section>
 
-        {!cancelled && (
+        {!cancelled && editing && (
+          <EditVisit visit={v} onDone={(m) => { setEditing(false); if (m) setMsg(m); void load(); }} />
+        )}
+        {!cancelled && !editing && (
           moving ? (
             <Reschedule visit={v} store={businessName} signature={signature} onDone={(m) => { setMoving(false); if (m) setMsg(m); void load(); }} />
           ) : v.status !== "booking" && (
             <div className="flex items-center justify-center gap-6 pt-1 text-[15px] font-semibold">
               {(v.status === "failed" || v.status === "test_run") && !st.past && <button className="text-brand" onClick={async () => { await post({ action: "retry" }); setMsg("Trying again…"); void load(); }}>Try again</button>}
+              <button className="text-brand" onClick={() => setEditing(true)}>Edit details</button>
               <button className="text-brand" onClick={() => setMoving(true)}>Reschedule</button>
               {!st.past && <button className="text-bad" onClick={cancel}>Cancel visit</button>}
             </div>
