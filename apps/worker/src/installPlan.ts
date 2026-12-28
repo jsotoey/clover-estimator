@@ -8,10 +8,10 @@ import { db, logEvent } from "./db";
  */
 export async function planInstall(estimateId: string, paidAt: Date): Promise<void> {
   const { rows } = await db().query<{
-    merchant_id: number; book_installs: boolean; lead_days: number; buffer_days: number;
+    merchant_id: number; book_installs: boolean; customer_schedules: boolean; lead_days: number; buffer_days: number;
     supplier_lead: number | null; estimate: { line_items?: { description?: string }[]; note?: string; service_date?: string; lead_weeks?: number } | null; tz: string;
   }>(
-    `SELECT e.merchant_id, m.book_installs, m.lead_days, m.buffer_days, s.lead_days AS supplier_lead, e.estimate, 'America/New_York' AS tz
+    `SELECT e.merchant_id, m.book_installs, m.customer_schedules, m.lead_days, m.buffer_days, s.lead_days AS supplier_lead, e.estimate, 'America/New_York' AS tz
      FROM estimates e JOIN merchants m ON m.id = e.merchant_id LEFT JOIN suppliers s ON s.id = e.supplier_id
      WHERE e.id = $1`, [estimateId]
   );
@@ -36,8 +36,9 @@ export async function planInstall(estimateId: string, paidAt: Date): Promise<voi
 
   const ins = await db().query(
     `INSERT INTO installs (estimate_id, merchant_id, crew_id, install_date, earliest_date, status, materials)
-     VALUES ($1, $2, $3, $4, $5, 'to_book', $6) ON CONFLICT (estimate_id) DO NOTHING`,
-    [estimateId, r.merchant_id, crew?.id ?? null, date, earliest, leadDays > 0 ? "ordered" : "none"]
+     VALUES ($1, $2, $3, $4, $5, $7, $6) ON CONFLICT (estimate_id) DO NOTHING`,
+    // Stores where the customer picks: wait for them (the date is only the earliest allowed), nothing goes on the Clover calendar yet.
+    [estimateId, r.merchant_id, crew?.id ?? null, date, earliest, leadDays > 0 ? "ordered" : "none", r.customer_schedules ? "awaiting_customer" : "to_book"]
   );
   if (ins.rowCount) await logEvent(estimateId, "install_planned", {
     date, earliest, agreed: r.estimate?.service_date ?? null, moved, crew: crew?.name ?? null,

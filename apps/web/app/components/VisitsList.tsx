@@ -20,7 +20,7 @@ const STATUS: Record<string, [Tone, string]> = {
   test_run: ["warn", "Not added (test)"], failed: ["bad", "Not in Clover"], cancelled: ["plain", "Cancelled"],
 };
 const INSTALL: Record<string, [string, string]> = {
-  tentative: ["Penciled in", "bg-[#EAF0FD] text-[#3B6FE0]"], to_confirm: ["Planned", "bg-[#EAF0FD] text-[#3B6FE0]"],
+  awaiting_customer: ["Customer picking a date", "bg-warn-soft text-warn"], tentative: ["Penciled in", "bg-[#EAF0FD] text-[#3B6FE0]"], to_confirm: ["Planned", "bg-[#EAF0FD] text-[#3B6FE0]"],
   confirmed: ["Confirmed", "bg-[#EAF0FD] text-[#3B6FE0]"], done: ["Done", "bg-[#EEF0F3] text-muted"],
   failed: ["Not in Clover", "bg-bad-soft text-bad"], to_reschedule: ["Moving", "bg-warn-soft text-warn"],
 };

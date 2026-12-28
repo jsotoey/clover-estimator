@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { SectionLabel, btnPrimary } from "./ui";
 
 type Settings = {
-  name: string; cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; installService: string; installTime: string;
+  name: string; cloverName: string; depositPercent: number; depositNote: string; leadDays: number; bufferDays: number; bookInstalls: boolean; customerSchedules: boolean; installService: string; installTime: string;
   suppliers: { name: string; leadDays: number }[]; crews: { name: string; skills: string[] }[];
 };
 const field = "h-11 w-full rounded-xl border border-edge bg-white px-3 text-[15px]";
@@ -63,6 +63,10 @@ export default function StoreSettings({ id, onSaved }: { id: number; onSaved?: (
       </label>
       {s.bookInstalls && (
         <>
+          <label className="flex items-center gap-3 text-sm font-semibold">
+            <input type="checkbox" className="h-5 w-5 accent-[#0E8A5F]" checked={s.customerSchedules} onChange={(e) => set("customerSchedules", e.target.checked)} />
+            Let the customer pick the install date (emailed after the deposit is paid, never before the earliest date)
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-sm font-semibold">Usual materials wait (days)
               <input className={field} inputMode="numeric" value={s.leadDays} onChange={(e) => set("leadDays", Number(e.target.value) || 0)} />

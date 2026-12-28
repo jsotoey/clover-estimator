@@ -212,6 +212,8 @@ function InstallStep({ id, i, agreed }: { id: string; i: InstallInfo; agreed?: s
           {msg && <p className="text-[13px] text-muted">{msg}</p>}
         </Step>
       );
+    case "awaiting_customer":
+      return <Step state="now" title="Waiting for the customer to pick an install date" sub="They got an email after the deposit was paid. The earliest date allows for the materials." />;
     case "to_reschedule":
       return <Step state="now" title={`Install moved to ${when}`} sub="Saved here. Move the appointment in Clover's calendar too (the app can't edit Clover appointments yet).">{actions}</Step>;
     case "tentative": case "to_confirm":

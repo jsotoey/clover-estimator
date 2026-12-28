@@ -78,7 +78,13 @@ CREATE INDEX IF NOT EXISTS installs_status_idx ON installs (status, updated_at);
 ALTER TABLE installs DROP CONSTRAINT IF EXISTS installs_status_check;
 ALTER TABLE installs ADD CONSTRAINT installs_status_check
   CHECK (status IN ('to_book','booking','tentative','to_confirm','confirmed','to_reschedule','failed','done','cancelled'));
-ALTER TABLE installs ADD COLUMN IF NOT EXISTS booked_date date;   -- the date actually in Clover's calendar
+ALTER TABLE installs ADD COLUMN IF NOT EXISTS booked_date date;
+-- Customer picks their own install date after the deposit is paid (per-store, off by default).
+ALTER TABLE merchants ADD COLUMN IF NOT EXISTS customer_schedules boolean NOT NULL DEFAULT false;
+ALTER TABLE installs ADD COLUMN IF NOT EXISTS schedule_invite_sent_at timestamptz;
+ALTER TABLE installs DROP CONSTRAINT IF EXISTS installs_status_check;
+ALTER TABLE installs ADD CONSTRAINT installs_status_check
+  CHECK (status IN ('awaiting_customer','to_book','booking','tentative','to_confirm','confirmed','to_reschedule','failed','done','cancelled'));   -- the date actually in Clover's calendar
 
 -- Online booking (Nov 23): customers book a visit (e.g. a free measure) on our page; the worker puts it
 -- on the store's Clover calendar. Settings are JSON (see bookingSettings in booking.ts); null = off.

@@ -60,3 +60,17 @@ export function pickCrew(crews: CrewInfo[], jobText: string, installsThatWeek: M
   const pool = skilled.length ? skilled : crews;
   return pool.reduce((best, c) => ((installsThatWeek.get(c.id) ?? 0) < (installsThatWeek.get(best.id) ?? 0) ? c : best), pool[0]);
 }
+
+/**
+ * The date a customer picks to have the work done. Must be a real weekday, on or after the earliest date the
+ * materials allow (and not in the past), and within a year. `earliest` already includes the lead time and buffer.
+ */
+export function validInstallPick(pick: unknown, earliest: string, today: string): { ok: true; date: string } | { ok: false; error: string } {
+  if (typeof pick !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(pick) || Number.isNaN(Date.parse(`${pick}T12:00:00Z`)))
+    return { ok: false, error: "Pick a date." };
+  if (nextWeekday(pick) !== pick) return { ok: false, error: "Pick a weekday." };
+  const min = earliest > today ? earliest : today;
+  if (pick < min) return { ok: false, error: "That date is too soon for your materials. Pick a later one." };
+  if (pick > addDays(today, 365)) return { ok: false, error: "Pick a date within the next year." };
+  return { ok: true, date: pick };
+}

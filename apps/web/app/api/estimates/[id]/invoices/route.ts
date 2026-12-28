@@ -28,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (b.kind === "deposit") {
       const ins = await db().query<{ status: string }>(`SELECT status FROM installs WHERE estimate_id = $1`, [id]);
       const st = ins.rows[0]?.status;
-      if (st && !["to_book", "failed", "to_confirm", "cancelled"].includes(st))
+      if (st && !["awaiting_customer", "to_book", "failed", "to_confirm", "cancelled"].includes(st))
         return Response.json({ error: "The install is already on the Clover calendar (or being added). Remove it there first, then undo." }, { status: 409 });
       if (st) await db().query(`DELETE FROM installs WHERE estimate_id = $1`, [id]);
     }

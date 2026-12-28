@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, earliestInstall, matchingSkills, nextWeekday, pickCrew, weekOf } from "../src/installs";
+import { validInstallPick, addDays, earliestInstall, matchingSkills, nextWeekday, pickCrew, weekOf } from "../src/installs";
 
 describe("install dates", () => {
   it("adds lead time and buffer, then skips the weekend", () => {
@@ -54,5 +54,23 @@ describe("installDate", () => {
   });
   it("no start date: earliest", () => {
     expect(installDate(undefined, "2026-12-16")).toEqual({ date: "2026-12-16", moved: false });
+  });
+});
+
+describe("customer install pick", () => {
+  const earliest = "2027-01-18"; // Monday
+  it("accepts the earliest date or later weekdays", () => {
+    expect(validInstallPick("2027-01-18", earliest, "2026-12-28")).toEqual({ ok: true, date: "2027-01-18" });
+    expect(validInstallPick("2027-02-03", earliest, "2026-12-28")).toEqual({ ok: true, date: "2027-02-03" });
+  });
+  it("rejects dates before the earliest, weekends, junk and far-off dates", () => {
+    expect(validInstallPick("2027-01-15", earliest, "2026-12-28")).toMatchObject({ ok: false });
+    expect(validInstallPick("2027-01-23", earliest, "2026-12-28")).toMatchObject({ ok: false }); // Saturday
+    expect(validInstallPick("soon", earliest, "2026-12-28")).toMatchObject({ ok: false });
+    expect(validInstallPick(undefined, earliest, "2026-12-28")).toMatchObject({ ok: false });
+    expect(validInstallPick("2028-06-01", earliest, "2026-12-28")).toMatchObject({ ok: false });
+  });
+  it("never allows the past even if the earliest date is old", () => {
+    expect(validInstallPick("2026-12-01", "2026-11-20", "2026-12-28")).toMatchObject({ ok: false });
   });
 });

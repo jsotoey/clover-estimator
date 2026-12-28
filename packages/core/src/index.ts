@@ -4,6 +4,7 @@ export * from "./merchants";
 export * from "./installs";
 export * from "./booking";
 export * from "./bookingEmail";
+export * from "./scheduleInvite";
 export * from "./alerts";
 export * from "./calls";
 export * from "./callReview";
