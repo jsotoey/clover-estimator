@@ -35,7 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!s) return unauthorized();
   const { id } = await ctx.params;
   if (!ID.test(id)) return Response.json({ error: "Not found" }, { status: 404 });
-  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string; outcome?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; start?: string; date?: string; time?: string; outcome?: string; force?: boolean; notify?: boolean };
   const { action } = body;
 
   if (action === "outcome") {
@@ -52,13 +52,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       start = zonedInstant(body.date, body.time, settings.timeZone);
     if (Number.isNaN(start)) return Response.json({ error: "Pick a new day and time." }, { status: 400 });
     if (start < Date.now()) return Response.json({ error: "That time has already passed." }, { status: 400 });
-    if (!fitsHours(settings, start))
+    const force = body.force === true;
+    if (!force && !fitsHours(settings, start))
       return Response.json({ error: `A ${visitLength(settings)}-minute visit then would run past the visit hours, and Clover won't save it. Pick an earlier time.` }, { status: 400 });
 
     const v = await loadVisit(id, s.merchant.id);
     if (!v) return Response.json({ error: "Not found" }, { status: 404 });
     // The shop can pick any time; it only has to not overlap another visit. Google stores move the calendar entry and email the customer.
-    const r = await moveVisit(v, start, { by: "shop", origin: publicOrigin(req) });
+    const r = await moveVisit(v, start, { by: "shop", origin: publicOrigin(req), force, notify: body.notify !== false });
     if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
     return Response.json({ ok: true, onClover: v.status === "booked" && !settings.googleCalendarId, label: r.label, emailed: r.emailed, calendarNote: r.calendarNote ?? null });
   }

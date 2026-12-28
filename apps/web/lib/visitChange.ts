@@ -28,11 +28,13 @@ const addr = (v: VisitRow) => fullAddress({ street: v.street, unit: v.unit ?? un
 export const manageUrl = (origin: string | null, id: string) => (origin ? `${origin}/manage/${id}` : undefined);
 const onGoogle = (v: VisitRow, s: BookingSettings) => !!s.googleCalendarId && googleConfigured() && !!v.gcal_event_id;
 
-export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origin: string | null; minNoticeMs?: number }): Promise<ChangeResult> {
+export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origin: string | null; minNoticeMs?: number; force?: boolean; notify?: boolean }): Promise<ChangeResult> {
   const s = bookingSettings(v.booking);
+  // force (shop only): emergencies can go outside visit hours or overlap another visit's drive time. notify false: the shop is calling the customer instead of emailing.
+  const force = o.by === "shop" && !!o.force;
   if (v.status === "cancelled" || v.status === "booking") return { ok: false, status: 400, error: "That visit can't be moved right now." };
   if (startMs < Date.now()) return { ok: false, status: 400, error: "That time has already passed." };
-  if (!fitsHours(s, startMs)) return { ok: false, status: 400, error: `A ${visitLength(s)}-minute visit then would run past the visit hours. Pick an earlier time.` };
+  if (!force && !fitsHours(s, startMs)) return { ok: false, status: 400, error: `A ${visitLength(s)}-minute visit then would run past the visit hours. Pick an earlier time.` };
   const oldIso = new Date(v.starts_at).toISOString();
   const client = await db().connect();
   try {
@@ -42,7 +44,7 @@ export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origi
     if (!cur.rows[0] || cur.rows[0].status === "cancelled") { await client.query("ROLLBACK"); return { ok: false, status: 400, error: "That visit was already cancelled." }; }
     const end = startMs + (v.minutes + v.buffer_minutes) * 60_000;
     const clash = (await busyTimes(v.merchant_id, client, v.id)).some((b) => startMs < b.start + (b.minutes + b.bufferMinutes) * 60_000 && b.start < end);
-    if (clash) { await client.query("ROLLBACK"); return { ok: false, status: 409, error: "That time was just taken (it includes drive time). Pick another." }; }
+    if (clash && !force) { await client.query("ROLLBACK"); return { ok: false, status: 409, error: "That time was just taken (it includes drive time). Pick another." }; }
     await client.query(`UPDATE bookings SET starts_at = $2, updated_at = now(), error = NULL WHERE id = $1`, [v.id, new Date(startMs).toISOString()]);
     await client.query("COMMIT");
   } catch (e) {
@@ -65,7 +67,7 @@ export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origi
   }
 
   const from = senderFor(v.name, s.mailFrom);
-  const mail = await sendEmail(customerConfirmation({
+  const mail = o.notify === false ? { sent: false, reason: "not emailed (the shop is calling the customer)" } : await sendEmail(customerConfirmation({
     id: v.id, storeName: v.name, s, variant: "moved", manageUrl: manageUrl(o.origin, v.id), sequence: Math.floor(Date.now() / 60_000),
     b: { firstName: v.first_name, lastName: v.last_name, email: v.email, phone: v.phone, street: v.street, unit: v.unit ?? undefined, city: v.city, zip: v.zip, projectType: v.project_type, details: v.details, start: newIso },
   }), from);
@@ -73,7 +75,7 @@ export async function moveVisit(v: VisitRow, startMs: number, o: { by: By; origi
     const n = shopChangeNotice({ storeName: v.name, s, who: `${v.first_name} ${v.last_name}`.trim(), phone: v.phone, kind: "moved", oldStart: oldIso, newStart: newIso, appUrl: `${o.origin ?? ""}/visits` });
     if (n) await sendEmail(n, from);
   }
-  await db().query(`INSERT INTO events (type, detail) VALUES ('visit_moved', $1)`, [JSON.stringify({ booking: v.id, by: o.by, from: oldIso, to: newIso, email: mail })]).catch(() => {});
+  await db().query(`INSERT INTO events (type, detail) VALUES ('visit_moved', $1)`, [JSON.stringify({ booking: v.id, by: o.by, from: oldIso, to: newIso, email: mail, forced: force })]).catch(() => {});
   return { ok: true, label: zonedClock(startMs, s.timeZone), emailed: mail.sent, calendarNote };
 }
 

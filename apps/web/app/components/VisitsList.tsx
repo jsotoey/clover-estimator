@@ -342,6 +342,8 @@ export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; 
   // Step 2: confirm the new time. Step 3: all set, and tell the customer.
   const [pick, setPick] = useState<{ body: Record<string, string>; when: string } | null>(null);
   const [checked, setChecked] = useState(false);
+  const [force, setForce] = useState(false); // emergency: allow outside visit hours or overlapping drive time
+  const [noEmail, setNoEmail] = useState(false); // the shop is calling the customer instead
   const [done, setDone] = useState<{ when: string; onClover: boolean; emailed: boolean; calendarNote: string | null } | null>(null);
 
   useEffect(() => {
@@ -355,7 +357,7 @@ export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; 
   async function save() {
     if (!pick) return;
     setBusy(true); setErr("");
-    const r = await fetch(`/api/bookings/${visit.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reschedule", ...pick.body }) });
+    const r = await fetch(`/api/bookings/${visit.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reschedule", ...pick.body, force, notify: !noEmail }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setErr(j.error ?? "That didn't work."); setPick(null); return; }
@@ -414,6 +416,14 @@ export function Reschedule({ visit, store, signature, onDone }: { visit: Visit; 
           <label className="flex items-start gap-3 text-[15px]">
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#0E8A5F]" />
             <span>I&apos;ve checked this new time with the customer.</span>
+          </label>
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#0E8A5F]" />
+            <span>Emergency: allow this even outside visit hours or on top of another visit.</span>
+          </label>
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#0E8A5F]" />
+            <span>Don&apos;t email them. I&apos;m calling the customer.</span>
           </label>
           <button disabled={!checked || busy} onClick={save} className={btnPrimary}>{busy ? "Moving…" : "Move visit"}</button>
           <button onClick={() => setPick(null)} className={btnSecondary}>Back</button>
