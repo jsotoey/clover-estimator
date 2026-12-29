@@ -32,7 +32,7 @@ export default function ManageVisit({ id }: { id: string }) {
   }
   useEffect(() => { void load(); }, [id]);
 
-  async function send(body: object, done: (j: { day?: string; time?: string }) => string) {
+  async function send(body: object, done: (j: { day?: string; time?: string; emailed?: boolean }) => string) {
     setBusy(true); setErr("");
     const r = await fetch(`/api/manage/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
@@ -124,7 +124,7 @@ export default function ManageVisit({ id }: { id: string }) {
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {slots.map((x) => (
-                      <button key={x.start} disabled={busy} onClick={() => send({ action: "reschedule", start: x.start }, (j) => `Moved to ${j.day} at ${j.time}. We emailed you the update.`)}
+                      <button key={x.start} disabled={busy} onClick={() => send({ action: "reschedule", start: x.start }, (j) => `Moved to ${j.day} at ${j.time}. ${j.emailed === false ? "We couldn't send the update email, so please save this new time." : "We emailed you the update."}`)}
                         className="h-11 rounded-xl border border-neutral-300 bg-white text-sm font-semibold disabled:opacity-50">{x.label}</button>
                     ))}
                   </div>
@@ -136,7 +136,7 @@ export default function ManageVisit({ id }: { id: string }) {
           {mode === "cancel" && (
             <section className={card}>
               <p className="font-bold">Cancel this visit?</p>
-              <button disabled={busy} className={`${btn} bg-red-700 text-white`} onClick={() => send({ action: "cancel" }, () => "Your visit is cancelled. We emailed you a confirmation.")}>{busy ? "Cancelling…" : "Yes, cancel it"}</button>
+              <button disabled={busy} className={`${btn} bg-red-700 text-white`} onClick={() => send({ action: "cancel" }, (j) => `Your visit is cancelled. ${j.emailed === false ? "We couldn't send the confirmation email." : "We emailed you a confirmation."}`)}>{busy ? "Cancelling…" : "Yes, cancel it"}</button>
               <button className="text-sm font-semibold underline" onClick={() => setMode("")}>Keep it</button>
             </section>
           )}

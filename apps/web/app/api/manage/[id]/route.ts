@@ -53,7 +53,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const origin = publicOrigin(req);
   if (body.action === "cancel") {
     const r = await cancelVisit(v, { by: "customer", origin });
-    return r.ok ? Response.json({ ok: true }) : Response.json({ error: r.error }, { status: r.status });
+    return r.ok ? Response.json({ ok: true, emailed: r.emailed }) : Response.json({ error: r.error }, { status: r.status });
   }
   if (body.action === "reschedule") {
     const start = Date.parse(body.start ?? "");
@@ -62,7 +62,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const open = openSlots(s, Date.now(), await busyTimes(v.merchant_id, db(), id)).some((d) => d.slots.some((x) => Date.parse(x.start) === start));
     if (!open) return Response.json({ error: "That time isn't available. Please pick another." }, { status: 409 });
     const r = await moveVisit(v, start, { by: "customer", origin });
-    return r.ok ? Response.json({ ok: true, day: longDate(new Date(start).toISOString(), s.timeZone), time: r.label }) : Response.json({ error: r.error }, { status: r.status });
+    return r.ok ? Response.json({ ok: true, emailed: r.emailed, day: longDate(new Date(start).toISOString(), s.timeZone), time: r.label }) : Response.json({ error: r.error }, { status: r.status });
   }
   return Response.json({ error: "Unknown action" }, { status: 400 });
 }
