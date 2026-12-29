@@ -4,8 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ENV_FILE="$HOME/.clover-worker.env"
-DATA_DIR="$HOME/clover-worker-data"
+# For a separate test run (e.g. against staging) without touching the normal setup, point these somewhere else:
+#   WORKER_ENV_FILE=$HOME/.clover-worker-staging.env WORKER_DATA_DIR=$HOME/clover-worker-staging-data bash scripts/mac-worker.sh
+ENV_FILE="${WORKER_ENV_FILE:-$HOME/.clover-worker.env}"
+DATA_DIR="${WORKER_DATA_DIR:-$HOME/clover-worker-data}"
 
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   echo "Node.js 20 or newer is needed. Install the LTS version from https://nodejs.org (one installer), then run this again."
