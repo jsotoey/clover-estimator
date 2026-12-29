@@ -239,13 +239,22 @@ ${call ? `<p style="margin:0 0 4px;font-size:15px;line-height:1.5">${esc(call)}<
 }
 
 /** Ask a customer for a Google review after a finished job. No review link: nothing is sent. */
-export function reviewRequestEmail(o: { storeName: string; s: BookingSettings; to: string; firstName: string }): Email | null {
+/** A short "your shower door" style phrase from the job's only line item, or "" when it would read badly. */
+export function jobPhrase(items: { description?: string }[] | null | undefined): string {
+  if (!items || items.length !== 1) return "";
+  const head = (items[0]?.description ?? "").split(/[,;(]/)[0]?.trim() ?? "";
+  if (head.length < 3 || head.length > 40 || /\d/.test(head)) return "";
+  return head.charAt(0).toLowerCase() + head.slice(1);
+}
+
+export function reviewRequestEmail(o: { storeName: string; s: BookingSettings; to: string; firstName: string; job?: string }): Email | null {
   const { s } = o;
   if (!s.reviewUrl || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.to)) return null;
   const name = o.firstName.trim();
   const hi = name ? `Hi ${name},` : "Hi,";
   const head = name ? `How did we do, ${name}?` : "How did we do?";
-  const line = `Thanks for choosing ${o.storeName}. If you're happy with the work, a quick Google review helps a small shop a lot. It takes about a minute.`;
+  const job = (o.job ?? "").trim();
+  const line = `Thanks for choosing ${o.storeName}${job ? ` for your ${job}` : ""}. If you're happy with the work, a quick Google review helps a small shop a lot. It takes about a minute.`;
   const text = [hi, "", line, "", o.s.reviewUrl, "", o.s.signature ?? o.storeName].join("\n");
   const html = layout(head, `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${esc(hi)}</p>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${esc(line)}</p>

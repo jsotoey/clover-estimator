@@ -1,4 +1,4 @@
-import { bookingSettings, reviewRequestEmail } from "@ce/core";
+import { bookingSettings, jobPhrase, reviewRequestEmail } from "@ce/core";
 import { db } from "@/lib/db";
 import { sendEmail, senderFor } from "@/lib/mail";
 
@@ -10,15 +10,15 @@ export type ReviewResult = { ok: true } | { ok: false; reason: "no-link" | "no-e
  * fails the claim is released so it can be tried again.
  */
 export async function sendReviewRequest(merchantId: number, estimateId: string, source: "manual" | "auto"): Promise<ReviewResult> {
-  const { rows } = await db().query<{ name: string; booking: unknown; customer: { name?: string; email?: string } | null }>(
-    `SELECT m.name, m.booking, e.estimate->'customer' AS customer
+  const { rows } = await db().query<{ name: string; booking: unknown; customer: { name?: string; email?: string } | null; items: { description?: string }[] | null }>(
+    `SELECT m.name, m.booking, e.estimate->'customer' AS customer, e.estimate->'line_items' AS items
        FROM estimates e JOIN merchants m ON m.id = e.merchant_id WHERE e.id = $1 AND e.merchant_id = $2`, [estimateId, merchantId]);
   const r = rows[0];
   if (!r) return { ok: false, reason: "no-email" };
   const s = bookingSettings(r.booking);
   const to = r.customer?.email?.trim() ?? "";
   if (!s.reviewUrl) return { ok: false, reason: "no-link" };
-  const n = reviewRequestEmail({ storeName: r.name, s, to, firstName: (r.customer?.name ?? "").trim().split(/\s+/)[0] ?? "" });
+  const n = reviewRequestEmail({ storeName: r.name, s, to, firstName: (r.customer?.name ?? "").trim().split(/\s+/)[0] ?? "", job: jobPhrase(r.items) });
   if (!n) return { ok: false, reason: "no-email" };
   const claim = await db().query(
     `INSERT INTO review_requests (merchant_id, estimate_id, email, source) VALUES ($1,$2,$3,$4) ON CONFLICT (estimate_id) DO NOTHING`,
