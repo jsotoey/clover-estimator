@@ -227,8 +227,8 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   const checks: SetupStep = {
     id: "checks", title: "Test checks",
     status: checksDone ? "ready" : f.calendar.reachable === false ? "attn" : "todo",
-    sum: checksDone ? "Read-only checks pass" : "Read-only checks not passing yet",
-    desc: "What the app can check without changing anything.",
+    sum: checksDone ? "Automatic checks pass. The hand checks are still yours" : "Automatic checks not passing yet",
+    desc: "The app checks the booking page and the calendar by itself. The booking test and the voice call are done by hand and are never ticked here.",
     why: "Problems should show up on the sandbox, not in front of a real customer. The app checks what it can. The voice call and the test booking are checked by hand against the checklist in the runbook.",
     subs: [
       { t: "The booking page is on.", done: f.booking.enabled },
