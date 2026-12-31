@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarLinks, checkBookingRequest, icsNote, visitIcs, type DaySlots } from "@ce/core";
+import ChatBooker, { type ChatAnswers } from "./ChatBooker";
 import { toCloverJpeg } from "@/lib/photos";
 import { SiteFooter, SiteTopBar, type FrameInfo } from "@/app/components/SiteFrame";
 
@@ -8,6 +9,7 @@ interface Info { name: string; service: string; hours?: string[]; phone: string 
 interface Done { manageUrl?: string; id: string; date: string; time: string; minutes: number; emailed: boolean; start: string }
 interface Photo { file: File; url: string }
 
+const f0 = { projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" };
 const dayFmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 const digits = (s: string) => s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 
@@ -43,10 +45,10 @@ function Field({ label, children, optional }: { label: string; children: React.R
   );
 }
 
-export default function BookingForm({ slug, name, service, accent, tagline, theme = "default", returning = false }: { slug: string; name: string; service: string; accent: string; tagline: string | null; theme?: "default" | "glass"; returning?: boolean }) {
+export default function BookingForm({ slug, name, service, accent, tagline, theme = "default", returning = false }: { slug: string; name: string; service: string; accent: string; tagline: string | null; theme?: "default" | "glass" | "fixro"; returning?: boolean }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState("");
-  const [f, setF] = useState({ projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" });
+  const [f, setF] = useState<typeof f0>({ projectType: "", details: "", street: "", unit: "", city: "", zip: "", firstName: "", lastName: "", phone: "", email: "", company: "" });
   const [propType, setPropType] = useState("");
   const [day, setDay] = useState("");
   const [start, setStart] = useState("");
@@ -203,11 +205,20 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  async function submit() {
-    if (!propType) { setErr("Tell us if the property is residential or commercial."); return; }
+  const [formOpen, setFormOpen] = useState(false);
+  const submit = () => send(f, propType, start, photos).then((e) => { if (e) setErr(e); });
+  /** The chat books through the same call as the form; it gets the error text back to say in the chat. */
+  const chatBook = (c: ChatAnswers) => {
+    const nf = { ...f, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email, street: c.street, unit: c.unit, city: c.city, zip: c.zip, projectType: c.projectType, details: c.details };
+    setF(nf); setPropType(c.propType); setStart(c.start);
+    return send(nf, c.propType, c.start, []);
+  };
+  /** Returns an error message, or null when the visit was booked. */
+  async function send(f: typeof f0, propType: string, start: string, photos: Photo[]): Promise<string | null> {
+    if (!propType) return "Tell us if the property is residential or commercial.";
     const req = { ...f, details: `Property: ${propType}. ${f.details}`, start };
     const problems = checkBookingRequest(req);
-    if (problems.length) { setErr(problems[0]); return; }
+    if (problems.length) return problems[0];
     setBusy(true); setErr("");
     const body = new FormData();
     for (const [k, v] of Object.entries(req)) body.append(k, v);
@@ -217,14 +228,14 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       const r = await fetch(`/api/book/${slug}`, { method: "POST", body });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setErr(j.error || "Something went wrong. Please try again.");
         if (r.status === 409) { setStart(""); load(); }
-        return;
+        return j.error || "Something went wrong. Please try again.";
       }
       setDone({ manageUrl: j.manageUrl, id: j.id ?? "visit", date: j.date, time: j.time, minutes: j.minutes, emailed: !!j.emailed, start });
       window.scrollTo({ top: 0 });
+      return null;
     } catch {
-      setErr("Couldn't reach us. Check your connection and try again.");
+      return "Couldn't reach us. Check your connection and try again.";
     } finally {
       setBusy(false);
     }
@@ -242,7 +253,10 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
 
   // "glass" = the Leal Glass website look: Inter everywhere, cool white page, ink header with glass-blue light.
   const glass = theme === "glass";
-  const style = (glass
+  const fx = theme === "fixro";
+  const style = (fx
+    ? { "--accent": "#5839D0", "--color-paper": "#F2EFE9", "--color-line": "#DDD8CE", "--color-edge": "#D5D0C6", "--color-ink": "#1C1B22", "--color-muted": "#6A6560", "--font-display": '"Inter Variable", system-ui, sans-serif' }
+    : glass
     ? { "--accent": accent, "--color-paper": "#f5f8fb", "--color-line": "#e7ecf2", "--color-edge": "#d3dbe4", "--color-ink": "#080b10", "--color-muted": "#586372", "--font-display": '"Inter Variable", system-ui, sans-serif' }
     : { "--accent": accent }) as unknown as React.CSSProperties;
   const input = "h-12 w-full rounded-xl border border-edge bg-white px-3.5 text-base outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_15%,transparent)]";
@@ -250,7 +264,28 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   /** Selected chip: black on the Leal glass look, the store accent everywhere else. */
   const sel = glass ? "border-ink bg-ink text-white" : "border-[var(--accent)] bg-[var(--accent)] text-white";
   const frame: FrameInfo = { name, accent, glass, phone: info?.phone ?? null, website: info?.website ?? null, hours: info?.hours ?? [] };
-  const header = (
+  const header = fx ? (
+    <header className="bg-paper">
+      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 pt-5 sm:px-0 sm:pt-7">
+        <span className="flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 shadow-[0_6px_20px_rgba(28,27,34,0.08)]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#5839D0] text-[15px] font-extrabold text-white">{name.trim()[0]?.toUpperCase()}</span>
+          <span className="text-[15px] font-bold tracking-tight">{name}</span>
+        </span>
+        {info?.phone && <a href={`tel:${digits(info.phone)}`} className="rounded-full bg-[#5839D0] px-4 py-2.5 text-sm font-bold text-white">{info.phone}</a>}
+      </div>
+      <div className="mx-auto max-w-2xl px-4 pb-2 pt-9 text-center sm:px-0 sm:pt-12">
+        <h1 className="font-display text-[38px] font-bold leading-[1.05] tracking-tight sm:text-[52px]">{done ? "You're all set." : `Book your ${serviceName}.`}</h1>
+        {!done && <p className="mt-3 text-lg text-muted sm:text-xl">Meet Peter. He'll get you on the calendar.</p>}
+        {!done && (
+          <ul className="mt-5 flex flex-wrap justify-center gap-2 text-sm font-semibold">
+            {["Free", `About ${info?.minutes ?? 30} minutes`, "We come to you", "No deposit"].map((t) => (
+              <li key={t} className="flex items-center gap-1.5 rounded-full bg-[#EAE6F8] px-3.5 py-1.5 text-[#5839D0]"><Check />{t}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </header>
+  ) : (
     <header className={`relative overflow-hidden text-white ${glass ? "bg-[#080b10]" : "bg-[var(--accent)]"}`}>
       <div className={`absolute inset-0 ${glass ? "bg-[radial-gradient(90%_140%_at_100%_0%,rgba(46,155,214,0.45),transparent_60%)]" : "bg-[radial-gradient(120%_120%_at_100%_0%,rgba(255,255,255,0.18),transparent_55%)]"}`} aria-hidden="true" />
       <div className="relative"><SiteTopBar info={frame} /></div>
@@ -324,7 +359,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
             </p>
           </div>
         </div>
-      <SiteFooter info={frame} />
+      {fx ? <p className="mt-10 pb-8 text-center text-xs text-muted">{name} · Powered by Fixro</p> : <SiteFooter info={frame} />}
       </main>
     );
   }
@@ -362,9 +397,19 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
   return (
     <main style={style} className="min-h-dvh bg-paper pb-44 lg:pb-16">
       {header}
-      <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-5 sm:px-8 sm:pt-8 lg:grid-cols-[1fr_340px] lg:gap-8">
+      <div className={`mx-auto grid gap-5 px-4 pt-5 sm:px-8 sm:pt-8 lg:gap-8 ${formOpen ? "max-w-5xl lg:grid-cols-[1fr_340px]" : "max-w-2xl"}`}>
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           {loadErr && <p className="rounded-xl bg-bad-soft p-3 text-sm text-bad">{loadErr}</p>}
+          {info && (
+            <ChatBooker storeName={name} service={service} projectTypes={info.projectTypes} days={info.days} minutes={info.minutes} onBook={chatBook}
+              onForm={() => { setFormOpen(true); setTimeout(() => document.getElementById("booking-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
+          )}
+          {info && !formOpen && (
+            <button type="button" onClick={() => setFormOpen(true)} className="flex items-center justify-between rounded-2xl border border-line bg-white px-5 py-4 text-left text-base font-semibold" aria-expanded="false">
+              Prefer a form? Fill in your details yourself<span aria-hidden="true">▾</span>
+            </button>
+          )}
+          <div id="booking-form" className={`flex min-w-0 flex-col gap-4 sm:gap-5 ${info && !formOpen ? "hidden" : ""}`}>
 
           <Step glass={glass} n={1} title="Who are we visiting?" hint="Your name and phone first, so we can confirm and reach you." done={doneContact}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -522,10 +567,11 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
               </>
             )}
           </Step>
+          </div>
         </div>
 
         {/* Desktop: summary + Book button stay in view on the right. */}
-        <aside className="hidden lg:block">
+        <aside className={`hidden ${formOpen ? "lg:block" : ""}`}>
           <div className="sticky top-6 flex flex-col gap-3">
             {summary}
             {errorBox}
@@ -536,7 +582,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
       </div>
 
       {/* Phone: progress + Book button pinned to the bottom. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:hidden">
+      <div className={`fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:hidden ${formOpen ? "" : "hidden"}`}>
         <div className="mx-auto flex max-w-xl flex-col gap-2 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
           <div className="flex items-center gap-2">
             {steps.map((s) => <span key={s.label} className={`h-1.5 flex-1 rounded-full transition-colors ${s.done ? (glass ? "bg-ink" : "bg-[var(--accent)]") : "bg-[#E4E1D8]"}`} />)}
@@ -547,7 +593,7 @@ export default function BookingForm({ slug, name, service, accent, tagline, them
           {consent}
         </div>
       </div>
-      <SiteFooter info={frame} />
+      {fx ? <p className="mt-10 pb-8 text-center text-xs text-muted">{name} · Powered by Fixro</p> : <SiteFooter info={frame} />}
     </main>
   );
 }

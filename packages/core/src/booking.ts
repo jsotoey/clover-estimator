@@ -32,7 +32,7 @@ export interface BookingSettings {
   calendarName: string | null;     // name for the calendar we create (default: "<store name> Measure Visits")
   calendarShares: { email: string; role: "reader" | "writer" }[]; // who gets the calendar: reader = view, writer = can move or cancel visits
   busyCalendars: string[];    // the shop's own calendars (e.g. jobs and installs): anything on them blocks booking times. Needs at least "free/busy" sharing with our Google account
-  theme: "default" | "glass"; // "glass" = the Leal Glass website look (Inter, ink + glass blue)
+  theme: "default" | "glass" | "fixro"; // "glass" = the Leal Glass website look (Inter, ink + glass blue); "fixro" = warm white and violet, as in the Fixro app and videos
   mailFrom: string | null;    // sender for this store's emails, e.g. "Leal Glass & Mirror <bookings@lealglassco.com>"
   signature: string | null;   // sign-off at the bottom of customer emails and drafted messages (editable in the app)
   changeHours: number;        // customers can cancel or move a visit themselves until this many hours before it; after that they call or text
@@ -133,7 +133,7 @@ export function bookingSettings(raw: unknown): BookingSettings {
     tagline: typeof r.tagline === "string" && r.tagline.trim() ? r.tagline.trim().slice(0, 80) : null,
     closedDates: Array.isArray(r.closedDates) ? r.closedDates.filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 200) : [],
     holidays: r.holidays !== false,
-    theme: r.theme === "glass" ? "glass" : "default",
+    theme: r.theme === "glass" ? "glass" : r.theme === "fixro" ? "fixro" : "default",
     googleCalendarId: typeof r.googleCalendarId === "string" && r.googleCalendarId.trim() ? r.googleCalendarId.trim() : null,
     calendarName: typeof r.calendarName === "string" && r.calendarName.trim() ? r.calendarName.trim().slice(0, 80) : null,
     calendarShares: cleanShares(r.calendarShares),
